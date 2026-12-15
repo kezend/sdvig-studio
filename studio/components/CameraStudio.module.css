@@ -1,0 +1,73 @@
+.render,.tools,.dock,.sidebar{--accent:var(--ui-accent,#de321b);--well:var(--ui-well,#f1f1ef);--ink:#181819;--faint:#696967;color:var(--ink);font-size:14px;letter-spacing:-.02em}
+.render{position:absolute;inset:0 0 142px;touch-action:none;cursor:grab;user-select:none;display:grid;place-items:center}
+.render:active{cursor:grabbing}
+.render[data-play=true]{cursor:default}
+.wait{border-radius:16px;background:#121212a8;color:#fff;padding:11px 18px;font-size:14px}
+.guides{position:absolute;inset:0;pointer-events:none;opacity:.5}
+.guides:before,.guides:after{position:absolute;inset:0 33.333%;content:'';border-inline:1px solid #fff5;filter:drop-shadow(0 1px 1px #0005)}
+.guides:after{inset:33.333% 0;border:0;border-block:1px solid #fff5}
+.guides i{width:7px;height:7px;position:absolute;top:50%;left:50%;border:1px solid white;box-shadow:0 0 0 1px #0007;border-radius:100%;transform:translate(-50%,-50%)}
+.tools,.dock .buttons,.legend,.top,.heading,.inputs,.picker,.toggle,.mode,.hint{display:flex;align-items:center;gap:6px}
+.tools{position:absolute;top:13px;left:50%;transform:translateX(-50%);background:rgba(248,248,247,.94);padding:4px;box-shadow:0 2px 6px #0001,0 7px 28px #0002,inset 0 0 0 1px #fff8;border-radius:22px;gap:2px;max-width:calc(100% - 14px);backdrop-filter:blur(20px)}
+.tools i{height:21px;width:1px;background:#0002}
+.tools button,.dock button,.sidebar button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;min-width:32px;padding:0 7px;border-radius:14px;gap:6px;color:inherit;background:transparent;font-size:14px;font-weight:500;line-height:1.15;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+.tools button:hover,.sidebar button:hover,.dock button:hover{background:#0000000b}
+.tools button[aria-pressed=true]:not(:last-child),.dock button.add,.heading button{background:var(--accent);color:white;padding-inline:12px}
+.tools button[aria-pressed=true]:last-child{color:var(--accent)}
+.dock button:disabled,.sidebar button:disabled{opacity:.35;cursor:default}
+.dock{position:absolute;bottom:0;left:0;right:0;height:142px;background:#fff;border-top:1px solid var(--ui-line,#eee);padding:9px 16px 7px;container-type:inline-size}
+.buttons{gap:4px}
+.buttons .play{border-radius:50%;background:#151516;color:white}
+.buttons .play:hover{background:#373737}
+.buttons output,.hint,.ruler,.top span{font-variant-numeric:tabular-nums}
+.buttons output{font-size:16px;font-weight:550;margin-left:4px;white-space:nowrap}
+.buttons output small,.top span{font-size:13px;color:var(--faint);font-weight:400}
+.buttons .accept{background:var(--well)}
+.fill{flex:1}
+.ruler{position:relative;margin:7px 9px 6px;height:52px;cursor:crosshair;touch-action:none;user-select:none}
+.ticks,.legend,.top,.heading,.hint{justify-content:space-between}
+.ticks{position:absolute;display:flex;inset:0 0 auto;height:24px;padding-bottom:7px;align-items:center;font-size:12px;color:var(--faint)}
+.ticks span{width:0;display:grid;justify-content:center}
+.ticks:after{position:absolute;content:'';bottom:1px;left:0;right:0;background:repeating-linear-gradient(90deg,#d2d2ce 0 1px,transparent 1px 1%);height:5px}
+.track{position:absolute;bottom:0;width:100%;height:26px;border-radius:9px;background:var(--well)}
+.track>div{height:100%;border-radius:inherit;background:#f9e3df}
+.track button{min-width:21px;width:21px;min-height:26px;position:absolute;top:0;transform:translateX(-50%);padding:0;cursor:ew-resize;color:#242422;touch-action:none;z-index:2}
+.track button[aria-pressed=true]{color:var(--accent)}
+.track button svg{filter:drop-shadow(0 0 1px white)}
+.ruler>i{position:absolute;top:14px;bottom:-3px;background:var(--accent);width:2px;transform:translateX(-50%);pointer-events:none}
+.ruler>i:before{content:'';position:absolute;left:-4px;top:-1px;width:10px;height:8px;clip-path:polygon(0 0,100% 0,100% 50%,50% 100%,0 50%);background:inherit}
+.hint{color:var(--faint);font-size:13px;line-height:1.23}
+.hint span{white-space:nowrap}
+.sidebar{display:grid;gap:10px}
+.heading,.card{background:white;border-radius:var(--ui-radius,24px);padding:14px;box-shadow:var(--ui-shadow)}
+.heading div{display:grid;gap:4px}
+.heading strong{font-size:17px;font-weight:550}
+.heading small,.legend,.inputs label span{font-size:13px;color:var(--faint)}
+.top strong{font-size:16px;font-weight:550}
+.picker{border-radius:16px;background:var(--well);padding:3px;gap:1px;margin-block:12px 8px}
+.picker button{min-width:0;flex:1;padding:0 4px;min-height:30px}
+.picker [aria-pressed=true]{background:white;box-shadow:0 1px 3px #0002}
+.chart{width:100%;display:block;touch-action:none;border-radius:16px;background:#f5f5f4;user-select:none}
+.chart text{font-size:12px;fill:#71716f}
+.handle{cursor:grab}
+.handle:active{cursor:grabbing}
+.legend{margin-top:11px;justify-content:center}
+.legend i{width:9px;height:9px;background:#df3018;border-radius:50%}
+.legend i+i{margin-left:10px;background:white;border:2px solid #2b57b8}
+.sidebar fieldset{margin:0;padding:0;border:0;display:grid;gap:12px;min-width:0}
+.sidebar fieldset>div>span{display:block;color:var(--faint);margin-bottom:5px}
+.inputs label,.mode>span{display:flex;align-items:center;background:var(--well);border-radius:14px;padding:0 9px;min-width:0;flex:1;gap:4px;height:36px}
+.inputs input,.mode select{border:0;background:none;color:var(--ink);width:100%;min-width:0;font:inherit;letter-spacing:-.03em;appearance:none;height:34px}
+.inputs input::-webkit-inner-spin-button{appearance:none}
+.inputs input{text-align:right;font-variant-numeric:tabular-nums}
+.inputs label:focus-within,.mode span:focus-within{box-shadow:0 0 0 2px var(--accent)}
+.mode{margin-top:15px;flex-wrap:wrap}
+.mode>span{min-width:120px;position:relative}
+.mode select{position:absolute;inset:0;padding:0 24px 0 10px;cursor:pointer}
+.mode svg{margin-left:auto;pointer-events:none}
+.toggle{margin-top:12px;cursor:pointer}
+.toggle input{accent-color:var(--accent);width:16px;height:16px}
+.sidebar p{color:var(--faint);font-size:14px;line-height:1.4;margin:2px 8px}
+@container(max-width:540px){.buttons button[title="Отменить действие"],.buttons button[title="Вернуть действие"],.buttons output small,.hint span{display:none}.buttons{gap:1px!important}.buttons button.add{padding-inline:7px}.dock .hint{font-size:12px}.ticks span:nth-child(even){visibility:hidden}}
+@container(max-width:375px){.buttons button.add{font-size:13px}.buttons button.add svg,.buttons button[aria-label="Предыдущий ключ"],.buttons button[aria-label="Следующий ключ"]{display:none}.buttons output{font-size:14px}}
+@media(max-width:1150px){.tools button span{display:none}.tools button[aria-pressed=true]:not(:last-child){padding-inline:7px}.tools{gap:0}.dock{padding-inline:12px}}

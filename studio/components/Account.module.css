@@ -1,0 +1,48 @@
+.wrap{max-width:1550px;width:92%;margin:auto;padding-top:max(16px,env(safe-area-inset-top));letter-spacing:-.025em}
+.nav{display:flex;align-items:center;justify-content:space-between;min-height:66px; padding:8px 11px 8px 18px; border-radius:27px; background:var(--ui-card); box-shadow:var(--ui-shadow)}
+.nav a,.alt,.primary,.color,.color button{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:500}
+.nav a:last-child { padding:0 15px; min-height:44px; border-radius:var(--ui-control); background:var(--ui-well); }
+.nav a:first-child{font-size:25px;letter-spacing:-.065em}.nav a:hover,.textButton:hover{color:#d92710}
+.grid{margin:clamp(28px,6vh,80px) auto;max-width:1190px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(380px,1fr);align-items:start;gap:clamp(18px,3vw,42px)}
+.art,.sample{min-height:500px;background:#252422 url(/demo/binding.jpg) center/cover no-repeat;border-radius:32px;align-self:stretch}
+.sample{position:sticky;top:24px;color:white;align-self:start;padding:clamp(25px,4vw,70px);word-break:break-word;min-height:0;display:flex;flex-direction:column;gap:15px;justify-content:center;aspect-ratio:1.12;background-image:linear-gradient(125deg,#0002,#0000)}
+.name,.form h1{font-size:clamp(36px,3.8vw,64px);letter-spacing:-.065em;font-weight:500;line-height:1.04;text-wrap:balance}
+.sample p{white-space:pre-line;font-size:18px}
+.sample a{border:1px solid currentColor;padding:11px 20px;border-radius:30px;align-self:flex-start;margin-top:8px}
+.form{display:flex;flex-direction:column;gap:16px; max-width:540px; width:100%; margin:auto; padding:clamp(22px,2.4vw,36px); border-radius:32px; background:var(--ui-card); box-shadow:var(--ui-shadow)}
+.form h1{font-size:clamp(34px,3vw,48px)}
+.form p{color:#626261;text-wrap:pretty;line-height:1.45}
+.form label,.color{font-size:14px;font-weight:500}
+.form input:not([type=checkbox]),.form textarea{display:block;width:100%;font-size:16px;background:var(--ui-well);border-radius:var(--ui-control);border:1px solid transparent;padding:13px 15px;margin-top:7px;resize:vertical;font-weight:400}
+.form input:read-only:not([type=checkbox]){background:#e8e8e5}
+.form .password input:not([type=checkbox]){padding-right:48px}
+.password{position:relative;display:block}.password button{position:absolute;top:0;right:5px;height:100%;width:40px;display:grid;place-items:center}
+.form .primary,.form .alt{border-radius:18px;background:var(--ui-accent);color:white;min-height:49px;letter-spacing:-.02em;font-size:16px}
+.form .alt{background:none;color:#181817;border:1px solid #c5c5c2}
+.form .primary:hover{background:#c72912}.form .alt:hover{background:white}
+.form .hint{font-size:13px;overflow-wrap:anywhere}
+.color{justify-content:flex-start;gap:9px}.color button{width:29px;height:29px;border-radius:50%;corner-shape:round;color:white}.color{flex-wrap:wrap}
+.color button[aria-pressed=true]{outline:1.5px solid var(--ui-text);outline-offset:2px}
+.color button:first-child{margin-left:auto}
+.checkbox{display:flex;align-items:center;gap:9px;cursor:pointer}.checkbox input{width:19px;height:19px;accent-color:#e73119}
+.form [role=alert]{color:#a62315;font-size:14px;border-radius:15px;background:var(--ui-tint);padding:12px 14px}
+.form button:disabled{opacity:.55}
+.form input[readonly]{text-overflow:ellipsis}
+.form :is(input,textarea):focus{outline-color:var(--ui-text);outline-offset:0}
+.form .textButton {min-height:36px;font-weight:500;line-height:1.2}
+.form .alt:hover{background:#f8f8f6}
+.form .checkbox input {flex-shrink:0}
+.center{padding:10vh 0;text-align:center}.textButton{text-align:center;font-size:15px}
+.extra{max-width:540px;margin:12px auto;border-radius:var(--ui-radius);background:var(--ui-card);box-shadow:var(--ui-shadow)}
+.extra .form{padding-top:0;box-shadow:none}
+.extra summary{cursor:pointer;padding:18px clamp(22px,2.4vw,36px);font-weight:500}.extra h1{display:none}
+@media(max-width:800px){.grid{display:flex;max-width:490px;flex-direction:column;gap:26px}.wrap{padding-top:max(10px,env(safe-area-inset-top))}.nav{min-height:58px;border-radius:22px;padding:7px 8px 7px 14px}.grid>div{width:100%}.sample,.art{min-height:0;position:static;aspect-ratio:auto}.art{height:clamp(125px,25vh,220px)}.form{gap:14px;padding:20px;border-radius:24px}.art,.sample{border-radius:24px}.color{gap:7px}.color button{width:26px;height:26px}}
+
+@media (max-width:410px) {
+  .grid{margin:18px auto 28px;gap:14px}
+  .art{height:clamp(96px,19vh,134px)}
+  .form h1{font-size:30px}
+  .form .alt{height:auto;min-height:49px;line-height:1.3;padding:10px}
+  .color {gap:8px}
+  .color button:first-child{margin-left:0}
+}

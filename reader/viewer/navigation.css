@@ -1,0 +1,387 @@
+a{color:inherit;text-decoration:none}
+a:focus-visible,select:focus-visible{outline:2px solid #c3b6ff;outline-offset:3px}
+#modes a{display:flex;align-items:center;justify-content:center;gap:7px;padding:0 12px;min-height:36px;white-space:nowrap;border-radius:40px;transition:background .16s,color .16s}
+#modes a:hover{background:#ffffff20}
+#modes a.on{color:#161617;background:#fff;font-weight:500}
+#modes a[aria-disabled=true]{opacity:.42;pointer-events:none}
+#readingView,body[data-mode=read] #lights{display:none}
+body[data-mode=read] #readingView{display:flex}
+#readingView button{padding:0 11px}
+#flat.one div:after{display:none}
+#linkSheet{color:#fff;width:min(420px,92%);border-radius:20px;padding:14px 18px 20px}
+#linkSheet::backdrop{background:#0008}
+#address{width:100%;background:#fff1;padding:12px;border:1px solid var(--edge);border-radius:9px;margin-top:14px;font-size:15px}
+#thumbs{background:#171719;overflow-y:auto;scrollbar-color:#67676a #171719;scrollbar-width:thin;--space:clamp(14px,2.6vw,56px);padding:0 var(--space);scroll-padding-top:155px;overscroll-behavior:contain}
+#fpHead{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px 10px;background:#171719f7;backdrop-filter:blur(18px);padding:max(20px,env(safe-area-inset-top)) 0 14px;border-bottom:1px solid #ffffff25}
+#fpTitle,#fpEnd,#fpNav,#fpScale,#fpJump{display:flex;align-items:center;gap:10px}
+#fpTitle h2{font-size:clamp(26px,2.1vw,38px);font-weight:500;letter-spacing:-.055em}
+#fpCount{font-size:14px;color:#aaa9ad;align-self:flex-end;padding-bottom:4px;white-space:nowrap}
+#fpEnd{justify-self:end}
+#fpType{background:#27272a;border:none}
+#fpNav{grid-column:1/-1}
+#fpScale{margin-left:auto;gap:4px}#fpScale span{display:flex;color:#aaa9ad}
+#fpScale svg{width:17px}
+#chapter,#fpJump{background:#262629;border-radius:9px;font:inherit;min-height:38px;border:1px solid #ffffff16}
+#chapter{border-right:10px solid transparent;max-width:50%;color:white;padding:0 8px;cursor:pointer;text-overflow:ellipsis}
+#fpJump{gap:4px;padding-left:10px;color:#b9b9bf}
+#fpJump button{border-radius:0 8px 8px 0;border-left:1px solid var(--edge);color:#fff}
+#goto{padding:4px;width:48px;border:none;border-radius:4px;background:transparent;text-align:center;font:500 15px Onest,Arial;appearance:textfield;-moz-appearance:textfield}
+#goto::-webkit-inner-spin-button,#goto::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#gallery{display:grid;grid-template-columns:repeat(var(--cols,7),minmax(0,1fr));gap:clamp(14px,1.6vw,34px) clamp(10px,1.25vw,26px);padding:24px 0 70px}
+.fp-tile{min-width:0;position:relative;--mark:#b7acff}
+.fp-image{display:flex;position:relative;aspect-ratio:420/297;transition:transform .17s ease;outline:1px solid #ffffff12}
+.leaves .fp-image{aspect-ratio:210/297}
+.fp-leaf,.fp-empty{position:relative;flex:1 1 0;min-width:0}
+#gallery img,#gallery canvas{border-radius:0;width:100%;height:100%;object-fit:contain;background:#fff}
+.fp-empty{background:#ffffff04}
+.fp-leaf+.fp-leaf:before{content:'';position:absolute;left:-4%;width:8%;height:100%;background:linear-gradient(90deg,transparent,#17171925 46%,#0003 49%,#fff1 51%,transparent);pointer-events:none}
+.fp-line{display:flex;align-items:center;justify-content:space-between;gap:0;font-size:13px;color:#c5c5cc;font-variant-numeric:tabular-nums;margin-top:5px;line-height:1}
+.fp-line a{display:flex;align-items:center;justify-content:center;min-height:25px;padding:0 5px;min-width:24px;border-radius:5px}
+.fp-line a:first-child{margin-left:-5px}.fp-line a:last-child{margin-right:-5px}
+.fp-3d{font-size:12px;color:#97979e;letter-spacing:-.02em}
+.fp-line a:hover,.fp-line a:focus-visible{background:#48484f;color:white}
+.current .fp-line,.current .fp-3d{color:var(--mark)}
+.fp-image:hover,.fp-image:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.current .fp-image{outline:2px solid var(--mark);outline-offset:3px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.fp-image:hover{transform:translateY(-3px)}}
+@media(max-width:1540px){#brand small,#actions .btntext{display:none}#actions button{width:36px;padding:0}#actions{gap:2px}}
+@media(max-width:1170px){#modes a{padding-inline:10px}#modes svg{display:none}}
+@media(min-width:861px) and (max-width:980px){#actions .sep{display:none}#modes a{font-size:13px;padding-inline:8px}#actions button{width:31px}#brand{font-size:19px}header{gap:5px}}
+@media(max-width:860px){#modes a{padding-inline:12px}#readingView span{display:none}#readingView button{padding:0 10px}#fpTitle{gap:7px}#fpTitle h2{font-size:24px}}
+@media(max-width:610px){
+ #fpHead{grid-template-columns:1fr auto;gap:11px;padding:12px 0 10px}
+ #fpEnd{grid-row:1;grid-column:2}
+ #fpType{grid-column:1;grid-row:2;padding:3px;justify-self:start}
+ #fpType button{font-size:13px;padding:0 11px;min-height:33px}
+ #fpType svg{width:16px}
+ #fpScale{position:absolute;right:0;top:58px;gap:1px}
+ #fpNav{gap:6px}#chapter{flex:1 1 0;width:0;max-width:none;min-width:0;font-size:13px;padding-left:6px}
+ #fpJump{gap:0;padding-left:6px;font-size:13px}#fpJump button{padding-inline:9px}
+ #fpJump #goto{width:40px;font-size:16px}
+ #gallery{gap:12px 11px;padding-top:18px}
+ .fp-line{margin-top:3px}.fp-line a{min-height:28px}
+ #thumbs{scroll-padding-top:165px}
+ #modes a{font-size:13px;padding-inline:8px}
+ #actions button{width:31px;padding:0}
+ #actions .sep{display:none}
+ #modes{gap:0;max-width:calc(100vw - 16px);padding:3px}
+ header{left:10px;right:10px;gap:9px;grid-template-columns:minmax(0,1fr) auto}
+}
+@media(max-width:460px){#modes a{padding-inline:6px;font-size:12px;letter-spacing:-.2px}#actions button,#actions #pdf,#actions #gesture{width:30px;padding:0}#actions{gap:1px}}
+@media(max-width:389px){#modes a{padding-inline:4px;font-size:12px;letter-spacing:-.36px}header{left:5px;right:5px}#fpType svg{display:none}#fpScale span{display:none}#fpTitle h2{font-size:22px}#fpCount{font-size:13px}}
+@media(max-width:349px){#modes a{font-size:11px;padding-inline:3px}#actions #info{display:none}#brand{font-size:18px}#fpJump label{display:none}#brand svg{width:24px}}
+@media(max-height:590px) and (orientation:landscape){#modes a{font-size:12px;padding-inline:6px;min-height:31px}#actions button,#actions #pdf,#actions #gesture{width:30px;padding:0;min-height:31px}#actions .sep{display:none}#modes{gap:0}#brand{font-size:0}#fpHead{padding-top:9px;gap:6px;padding-bottom:8px}#fpTitle h2{font-size:21px}#fpType svg,#fpCount{display:none}#fpType button{min-height:30px}}
+@media(max-height:590px) and (orientation:landscape) and (max-width:750px){#brand{display:none}header{grid-template-columns:1fr max-content}#modes{justify-self:start}#modes a{padding-inline:5px}}
+/* Keep the reading surface clear. Links follow the printed contents as it zooms. */
+body[data-mode=read] #caption{display:none}
+#toc{position:absolute;top:50%;left:50%;pointer-events:none;transform-origin:center}
+#toc a{position:absolute;display:block;pointer-events:auto;cursor:pointer;border-radius:2px;touch-action:none}
+#toc a:hover,#toc a:focus-visible{background:#7968f221;box-shadow:inset 2px 0 #7968f2}
+#toc a:focus-visible{outline:1px solid #7968f2;outline-offset:0}
+#contents{width:37px;padding:0}
+@media(min-width:861px) and (max-width:1060px){#readingView span{display:none}}
+@media(max-width:610px){
+ #inspect #openbook{font-size:12px;min-width:65px;padding:0 10px}
+ #inspect #openbook svg,#inspect #openbook .long{display:none}
+ #inspect button{padding-inline:7px;font-size:12px}
+ header{left:12px;right:12px}
+ #fpScale{top:calc(max(12px,env(safe-area-inset-top)) + 46px)}
+ #fpHead{padding-top:max(12px,env(safe-area-inset-top))}
+ #readingView button{padding-inline:9px}
+}
+@media(max-width:390px){
+ #nav{gap:2px;padding:4px}
+ #nav button.ico{width:37px}
+ #number{width:116px;gap:5px;padding:0}
+ #inspect button{font-size:11px;padding-inline:6px}
+ #brand{font-size:19px}
+}
+@media(max-width:349px){
+ #nav .sep{display:none}#nav button.ico{width:36px}#number{width:110px}
+ #nav{gap:3px}#readingView{padding:3px}#readingView button,#readingView #contents{width:32px;padding:0}
+ #inspect button{padding-inline:5px;font-size:11px}#inspect #openbook{font-size:11px;min-width:54px;padding-inline:7px}
+ #fpScale{gap:0}
+ #control{gap:0}
+ #lights button,#lights i{width:20px}
+}
+@media(max-height:590px) and (orientation:landscape){
+ #inspect button,#inspect #openbook{font-size:11px;padding-inline:5px}
+ #inspect #openbook .long{display:none}
+ #readingView button,#readingView #contents{padding:0;width:28px}
+ #readingView span{display:none}
+ #readingView{gap:0}
+}
+/* The top camera stays available at every studio width. */
+body:not([data-mode=studio]) #topView,body:not([data-mode=studio]):not([data-mode=orbit]) #rotateView{display:none}
+#topView{gap:6px;padding:0 12px;font-size:13px}
+#topView svg{width:18px}
+#control button.on{box-shadow:0 1px 5px #0001}
+@media(max-width:1170px){
+ #topView{width:36px;padding:0}
+ #topView span{display:none}
+ body[data-mode=studio] #control{gap:1px}
+}
+@media(min-width:861px) and (max-width:980px){
+ body[data-mode=studio] #control .sep{display:none}
+ body[data-mode=studio] #control button.ico,#topView{width:30px}
+ body[data-mode=studio] #zoom{width:44px;font-size:12px}
+}
+@media(max-width:860px){
+ #topView{width:30px}
+ body[data-mode=studio] #control{gap:0}
+}
+@media(max-width:410px){
+ body[data-mode=studio] #control{padding:4px}
+ body[data-mode=studio] #control button.ico,#topView{width:28px}
+}
+@media(max-width:365px){
+ body[data-mode=studio] #rotateView{display:none}
+}
+@media(max-height:590px) and (orientation:landscape){
+ body[data-mode=studio] #control button.ico,#topView{width:28px}
+}
+@media(max-width:650px) and (max-height:590px) and (orientation:landscape){
+ body[data-mode=studio] #control #rotateView,body[data-mode=studio] #control #minus,body[data-mode=studio] #control #plus{display:none}
+}
+
+body[data-mode=orbit],body[data-mode=orbit] #stage{background:#000}
+body[data-mode=orbit] #vignette,body:not([data-mode=orbit]) #flightTools{display:none}
+#flightTools{position:absolute;top:max(75px,calc(env(safe-area-inset-top) + 57px));left:50%;transform:translateX(-50%);z-index:2;max-width:calc(100vw - 14px);gap:1px}
+#flightTools button{font-size:13px;min-height:31px;padding:0 12px}
+#circle:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.4}
+#circle.on:before{background:#d43019;opacity:1}
+body[data-mode=orbit] #caption{pointer-events:none}
+@media(max-width:860px) and (min-height:591px),(max-width:860px) and (orientation:portrait){#flightTools{top:max(123px,calc(env(safe-area-inset-top) + 107px))}}
+@media(max-height:590px) and (orientation:landscape){#flightTools{top:54px}#flightTools button{min-height:25px}}
+@media(max-width:535px){
+ #flightTools button{padding:0 7px;font-size:12px;letter-spacing:-.2px}
+ body[data-mode=orbit] #control{gap:0;padding:4px}
+ body[data-mode=orbit] #control .sep{display:none}
+ body[data-mode=orbit] #control button.ico{width:27px}
+ body[data-mode=orbit] #zoom{width:40px;font-size:12px}
+ #circle:before{display:none}
+}
+@media(max-width:400px){body[data-mode=orbit] #control #minus,body[data-mode=orbit] #control #plus{display:none}#flightTools button{padding:0 6px}#flightTools .sep{display:none}}
+@media(max-width:359px){#flightTools button{font-size:11px;padding:0 4px}}
+
+/* The performance takes over the two existing flight controls. */
+#scatter,#gather{background:#fff;color:#161617;font-weight:500;gap:6px;margin-left:4px}
+#scatter:hover,#gather:hover,#showplay button:hover{background:#ececed}
+#scatter svg,#gather svg{color:#d82e16}
+#flightTools #scatter svg,#formations svg{width:16px;height:16px}
+#formations{position:absolute;top:max(75px,calc(env(safe-area-inset-top) + 57px));left:50%;transform:translateX(-50%);z-index:2;max-width:calc(100vw - 14px)}
+#formations button{font-size:13px;min-height:31px;padding:0 12px;gap:6px}
+#formations button.on svg{color:#d82e16}
+#showplay{justify-self:center;gap:4px;padding:5px;background:#fff;color:#161617}
+#showplay button{height:39px;font-weight:500}
+#motion{min-width:118px}
+#curtain{font-size:13px}
+#handpanel dl{font-size:12px;display:grid;grid-template-columns:1fr 1.24fr;gap:7px 4px;margin:12px 0}
+#handpanel dd{margin:0;color:#ffffffb8;text-align:right}
+#rehearse{background:#ffffff16}
+#rehearse:hover{background:#ffffff28}
+body.performing #progress,body.performing #flightTools,body.performing #rotateView,body.performing #gear{display:none}
+body.ending #hud,body.ending #restore,body.ending #notice{visibility:hidden;opacity:0}
+body.ending #touch{cursor:pointer}
+body.ending.camera-live #stopmini{display:flex}
+body.ending.camera-live #stopmini,body.clean.camera-live #stopmini{opacity:.13;transition:opacity .2s}
+body.camera-live #stopmini:hover,body.camera-live #stopmini:focus-visible{opacity:1}
+body.clean #restore{opacity:0}
+body.clean #restore:hover,body.clean #restore:focus-visible{opacity:1}
+@media(max-width:860px) and (min-height:591px),(max-width:860px) and (orientation:portrait){
+ #formations{top:max(123px,calc(env(safe-area-inset-top) + 107px))}
+ #showplay{grid-column:1/3;grid-row:1}
+}
+@media(max-width:600px){
+ #flightTools button,#formations button{padding-inline:7px;font-size:12px;letter-spacing:-.25px}
+ #flightTools svg,#formations svg,#flightTools .sep,#formations .sep,#circle:before{display:none}
+ #scatter,#gather{margin-left:1px}
+ #showplay{gap:1px}
+}
+@media(max-width:470px){
+ #flightTools button{font-size:11.5px;padding-inline:5px}
+ #flightTools{gap:0}
+}
+@media(max-width:410px){
+ #flightTools button{padding-inline:4px;font-size:11px}
+}
+@media(max-width:369px){
+ #flightTools button,#formations button{padding-inline:4px;font-size:10.5px;letter-spacing:-.36px}
+ #flightTools #circle{width:27px;font-size:0;gap:0}
+ #flightTools #circle svg{display:block;width:16px}
+ #showplay button{padding:0 7px}
+}
+@media(max-height:590px) and (orientation:landscape){
+ #formations{top:54px}
+ #formations button{min-height:25px}
+ #showplay button{height:32px;min-height:30px;font-size:12px;padding:0 6px}
+ #showplay button.ico{width:28px}
+ #motion{min-width:90px}
+ #showplay{gap:0}
+}
+@media(max-width:675px) and (max-height:590px) and (orientation:landscape){
+ body.performing #control #minus,body.performing #control #plus{display:none}
+}
+
+@media(min-width:370px){#circle svg{display:none}}
+
+/* Live light, printed proofs and the timed screening */
+body.screening,body.ending,body[data-mode=orbit]{background:#000}
+body.screening #hud,body.screening #restore,body.screening #freeze{visibility:hidden;opacity:0}
+body.screening.camera-live #stopmini{display:flex}
+body.screening #touch{cursor:default}
+#flightTools #play40{margin-left:3px;background:#d63120;color:#fff;gap:6px}
+#flightTools #play40:hover{background:#b8291a}
+#play40 svg{width:15px;height:15px}
+#direct{position:absolute;z-index:16;left:50%;bottom:max(15px,env(safe-area-inset-bottom));transform:translateX(-50%);opacity:0;max-width:96vw;padding:4px 8px;transition:opacity .32s;background:#141417db}
+#direct:hover,#direct:has(:focus-visible),#direct.retain,#direct.awake{opacity:1}
+#direct button{flex:none}
+#clock40{width:min(235px,35vw);min-width:42px}
+#time40{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;margin:0 10px}
+#lights{position:relative}
+#lights #lightMenu{position:absolute;left:0;bottom:calc(100% + 9px);display:grid;padding:6px;gap:2px;border-radius:20px;z-index:6;background:#17171afa}
+#lights #lightMenu button{display:flex;width:auto;gap:11px;padding:7px 17px 7px 9px;justify-content:flex-start;border-radius:15px;font-size:13px}
+#lights .sound[aria-pressed=true]{color:#ff644b}
+#lightMenu [data-set="4"] i{background:linear-gradient(120deg,#fff,#c8c8c9)}
+#lightMenu [data-set="5"] i{background:radial-gradient(at 39% 57%,black 45%,#20222b 61%,#e0e7f2 73%,#08090c 82%)}
+#lightMenu [data-set="6"] i{background:linear-gradient(110deg,#16191c 32%,#eef8ff 48%,#16191c 61%)}
+#lightMenu [data-set="7"] i{background:linear-gradient(130deg,#d00d1d,#360007 68%)}
+#lights #lightBox,body[data-mode=shot] #rigs,body[data-mode=shot] #lights .sound,body.atDesk #lights>[data-light],body.atDesk #lit,body.atDesk #rigs{display:none}
+body.atDesk #lights #lightBox{display:flex;gap:7px;width:auto;font-size:13px;padding:0 10px}
+body.atDesk #lights{padding:6px}
+body.atDesk #lights .sound{order:2}
+#deskbar{justify-self:center;gap:3px}
+#deskbar button{font-size:13px;padding:0 10px}
+#deskbar .ico{padding:0;width:32px}
+#examine{min-width:clamp(81px,10vw,98px);white-space:nowrap;font-weight:500;font-variant-numeric:tabular-nums}
+#deskbar #toSpread{background:white;color:#131315;font-weight:500}
+#turnLeaf svg,#toSpread svg{width:16px}
+body.atDesk #gather{display:none}
+body.atDesk #formations .sep{display:none}
+body.performing #caption{border-radius:18px;padding:6px 12px;background:#141417e8}
+body.atDesk #caption{bottom:79px}
+#caption:empty{display:none}
+body.galleryLight:not([data-mode=orbit]) #caption{color:#111;text-shadow:0 1px 5px white}
+body.galleryLight:not([data-mode=orbit]) #scrub{filter:invert(.83)}
+body.galleryLight[data-mode=studio] #brand,body.galleryLight[data-mode=spine] #brand,body.glassDesk #brand{color:#141416;text-shadow:none}
+body.galleryLight:not([data-mode=orbit]) #brand svg,body.glassDesk #brand svg{fill:#151515}
+body.galleryLight #vignette{opacity:.17}
+@media(max-width:1300px){#lit{display:none}}
+@media(max-width:1020px){
+ #lights{gap:1px;padding:6px}#lights>button{width:26px}
+ #deskbar button{font-size:12px;padding:0 8px}#deskbar .ico{width:28px}
+ #deskbar svg:not(.ico svg){display:none}
+}
+@media(max-width:860px) and (min-height:591px),(max-width:860px) and (orientation:portrait){
+ #deskbar{grid-column:1/3;grid-row:1}
+ body.atDesk #caption{bottom:132px;font-size:11px}
+ #lights #lightMenu{bottom:calc(100% + 74px)}
+}
+@media(max-width:610px){
+ #fpType svg{display:none}
+ #fpType button{padding:0 8px;font-size:12px}
+ #fpScale span{display:none}
+ #flightTools button{padding-inline:6px;font-size:11px;gap:0}
+ #flightTools #circle{width:28px;font-size:0;gap:0;padding:0}
+ #flightTools #circle svg{display:block;width:16px}
+ #flightTools #play40{margin-left:2px;padding:0 8px}
+ #direct button.ico{width:29px}
+ #time40{margin:0 4px;font-size:11px}
+ #lights>button{width:24px}
+ #lights{padding:5px}
+ #lights svg{width:16px}
+}
+@media(max-width:460px){
+ #flightTools{gap:0}
+ #flightTools button{padding:0 5px}
+ #lights>button{width:22px}
+ #lights i{width:17px;height:17px}
+ #lights{gap:1px}
+ #deskbar{gap:0}
+ #fpHead #fpType{grid-column:1/3}
+ body.atDesk #caption{font-size:10px}
+}
+@media(max-width:410px){
+ body[data-mode=studio] #control #minus,body[data-mode=studio] #control #plus{display:none}
+ #flightTools button{padding-inline:4px;font-size:10.8px}
+ #flightTools #play40{padding-inline:6px}
+ #direct #clock40{width:23vw}
+ #fpType button{padding-inline:6px}
+}
+@media(max-width:374px){
+ #flightTools button{padding-inline:3px;font-size:10px}
+ #flightTools #circle{width:21px}
+ #flightTools #play40{font-size:0;gap:0;width:26px}
+ #flightTools #play40 svg{display:block}
+ #deskbar button{padding-inline:5px}
+ #lights>button{width:20px}
+ body.atDesk #lights #lightBox{padding:0 7px;font-size:12px}
+ #fpType button{font-size:11px}
+ #fpScale button{width:29px}
+}
+@media(max-height:590px) and (orientation:landscape){
+ #deskbar button{min-height:28px}
+ #lights>button{width:22px}#lights i{width:17px;height:17px}
+ body.atDesk #caption{display:none}
+ #flightTools button{padding:0 6px;font-size:11px}
+ #deskbar #tidy{display:none}
+}
+
+/* Short portrait windows keep separate rows for navigation and the page tools. */
+@media(max-width:860px) and (max-height:590px) and (orientation:portrait){
+ body[data-mode=orbit] header,body[data-mode=orbit] footer{gap:5px}
+ body[data-mode=orbit] footer{grid-template-columns:auto auto}
+ #flightTools,#formations{top:max(112px,calc(env(safe-area-inset-top) + 101px))}
+ body[data-mode=orbit] #caption{display:none}
+ #showplay button,#deskbar button{height:33px;min-height:33px}
+ #showplay #motion{min-width:102px}
+}
+@media(max-height:590px) and (max-width:660px) and (orientation:landscape){
+ body[data-mode=orbit] header,body[data-mode=orbit] footer{grid-template-columns:auto 1fr auto}
+ body[data-mode=orbit] #modes{justify-self:center}
+ body[data-mode=orbit] #modes a{padding:0 6px}
+ body[data-mode=orbit] #actions{gap:0}
+ body[data-mode=orbit] #actions .sep{display:none}
+ body[data-mode=orbit] #actions button.ico{width:26px}
+ body[data-mode=orbit] #control #minus,body[data-mode=orbit] #control #plus{display:none}
+ body.atDesk #lights #lightBox{font-size:12px;padding:0 6px}
+ #deskbar button{padding-inline:6px}
+}
+
+/* The same controls stay in place as the prints move between the
+   table, the fan and the circular gallery. */
+#formations{gap:1px}
+#formations button{white-space:nowrap;flex-shrink:0}
+#deskbar{position:relative}
+body.browsing #lights #lightBox{display:none}
+#shapeTune{display:flex;align-items:center;gap:10px;padding:0 10px 0 9px;min-height:29px;font-size:13px;font-weight:500}
+#shapeAmount{width:93px}
+#browseScrub{position:absolute;bottom:calc(100% + 5px);width:88%;left:6%;height:22px;filter:drop-shadow(0 1px 2px #0009)}
+body.browsing #caption{bottom:105px}
+body.browsing #deskbar #examine{color:#fff;font-variant-numeric:tabular-nums}
+@media(max-width:860px) and (min-height:591px),(max-width:860px) and (orientation:portrait){
+ body.browsing #caption{bottom:153px}
+}
+@media(max-width:740px){
+ #formations button{padding-inline:8px;font-size:12px;gap:0}
+ #formations [data-form] svg{display:none}
+ #shapeTune{font-size:12px;gap:6px;padding:0 5px}
+ #shapeAmount{width:65px}
+}
+@media(max-width:510px){
+ #formations{width:calc(100vw - 20px);padding:3px;gap:0}
+ #formations button{flex:1 1 auto;padding-inline:3px;min-width:0;font-size:clamp(10px,2.95vw,12px);letter-spacing:-.28px;justify-content:center}
+ #formations #gather{font-size:0;flex:0 0 28px}
+ #formations #gather svg{display:block;width:15px;height:15px}
+ #shapeAmount{width:51px}
+}
+@media(max-width:360px){
+ #formations{width:calc(100vw - 12px)}
+ #formations button{font-size:10px;padding-inline:1px;letter-spacing:-.36px}
+ #shapeAmount{width:43px}
+}
+@media(max-height:590px) and (orientation:landscape){
+ #browseScrub{bottom:100%;height:14px}
+ #shapeAmount{width:44px}
+ #shapeTune{font-size:11px;padding:0 3px}
+}

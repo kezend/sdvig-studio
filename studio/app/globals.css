@@ -1,0 +1,73 @@
+@font-face{font-family:Onest;src:url('/reader/viewer/Onest-Regular.ttf') format('truetype');font-style:normal;font-weight:100 449;font-display:swap}
+@font-face{font-family:Onest;src:url('/reader/viewer/Onest-Medium.ttf') format('truetype');font-style:normal;font-weight:450 650;font-display:swap}
+
+:root {
+  color-scheme: light;
+  --ui-bg: #f4f4f2;
+  --ui-card: #fff;
+  --ui-well: #f1f1ef;
+  --ui-text: #171715;
+  --ui-muted: #676762;
+  --ui-line: #e4e4e0;
+  --ui-accent: #de321b;
+  --ui-tint: #ffede9;
+  --ui-radius: 24px;
+  --ui-control: 15px;
+  --ui-shape: superellipse(1.8);
+  --ui-shadow: 0 0 0 1px #15151306, 0 2px 6px #15151305, 0 8px 24px #15151303;
+  --ui-raised: 0 1px 3px #1515130f, 0 3px 8px #15151309;
+  --ui-inset: 0 0 0 1px #17171508 inset;
+  --ui-popover: 0 2px 10px #1717150a, 0 16px 52px #17171518;
+  --ui-motion: 180ms cubic-bezier(.22,.72,.28,1);
+  accent-color: var(--ui-accent);
+  -webkit-text-size-adjust: 100%;
+}
+*,::before,::after { box-sizing: border-box }
+body,h1,h2,h3,h4,p,figure,fieldset,ul,ol { margin: 0 }
+body {
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font-family: Onest, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+button,input,textarea,select {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+/* Only rounded elements receive the continuous curve. The declared radii
+   also give unsupported engines a usable circular-corner fallback. */
+:where(button,a,dialog,summary,details,article,aside,section,header,nav,form,figure,div,label,input,select,textarea){
+  corner-shape: var(--ui-shape);
+}
+button,a { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button,select,summary { cursor: pointer }
+a { color: inherit; text-decoration: none }
+button:disabled,select:disabled { cursor: default }
+:where(button,a,summary) {
+  transition: background-color var(--ui-motion), color var(--ui-motion), box-shadow var(--ui-motion);
+}
+:is(button,a,textarea,input,select,summary):focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 3px;
+}
+:where(button,select,input,textarea,summary,a) { scroll-margin-block: 4rem 1rem; }
+:where(button:not(:disabled),a)[aria-busy=true] { cursor: progress }
+:where(dialog)::backdrop { backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px) }
+svg { display: block; flex-shrink: 0 }
+:where([hidden]) { display: none !important }
+:root:has(dialog[open]) { overflow: hidden }
+::selection { background: #ffcfbf; color: #111 }
+@media (prefers-reduced-motion: reduce){
+  *,*::after,*::before { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important }
+}
+@media (forced-colors: active) {
+  button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -2px }
+  :where(input,textarea,select,button) { border: 1px solid ButtonText }
+}

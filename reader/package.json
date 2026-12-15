@@ -1,0 +1,16 @@
+{
+  "name": "sdvig-book-3d",
+  "private": true,
+  "type": "module",
+  "description": "Сдвиг — интерактивная 3D-книга о генеративном дизайне",
+  "scripts": {
+    "build": "esbuild src/space.js --bundle --format=iife --minify --target=es2020 --outfile=viewer/space.js",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

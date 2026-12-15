@@ -1,0 +1,13 @@
+node_modules
+dist/
+build/
+coverage/
+*.log
+*.tsbuildinfo
+.DS_Store
+.env
+.env.*
+.dev.vars*
+.wrangler/
+.sites-runtime/
+*.pem

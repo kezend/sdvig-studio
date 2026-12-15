@@ -1,0 +1,1 @@
+ALTER TABLE `uploads` ADD `cache_key` text;

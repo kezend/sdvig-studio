@@ -1,0 +1,48 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797279761564,
+      "tag": "0000_previous_prowler",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797281090940,
+      "tag": "0001_cuddly_zaran",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797281845793,
+      "tag": "0002_lively_power_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797284217855,
+      "tag": "0003_thin_klaw",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797288276549,
+      "tag": "0004_rainy_kinsey_walden",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797292387767,
+      "tag": "0005_petite_sunfire",
+      "breakpoints": true
+    }
+  ]
+}

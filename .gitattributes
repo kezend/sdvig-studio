@@ -1,2 +1,8 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Standalone export embeds the book, PDF renderer and WebGL player.
+index.html -diff
+studio/public/reader/viewer/space.js -diff
+studio/public/reader/viewer/encoder.js -diff
+reader/viewer/space.js -diff

@@ -1,0 +1,1 @@
+export default function Missing(){return <main style={{padding:'14vh 7vw'}}><a href="/">Сдвиг</a><h1 style={{margin:'1em 0'}}>Страница недоступна</h1><a style={{textDecoration:'underline'}} href="/catalog">Открыть каталог</a></main>}

@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><title>Сдвиг — книга в 3D</title>
+<meta name="description" content="Интерактивная книга в 3D с просмотром разворотов и живым перелистыванием.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#131314">
+<style>
+@font-face{font-family:Onest;src:url(viewer/Onest-Regular.ttf) format('truetype');font-weight:100 499}
+@font-face{font-family:Onest;src:url(viewer/Onest-Medium.ttf) format('truetype');font-weight:500 900}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{color-scheme:dark;--p:clamp(14px,2.2vw,38px);--glass:#17171ad9;--edge:#ffffff22;--soft:#ffffffa8;--blue:#e73119}
+body,html{margin:0;overflow:hidden;width:100%;height:100%;font:14px Onest,Arial,sans-serif;background:#121315;color:white;overscroll-behavior:none}
+button,input,select{font:inherit;color:inherit;letter-spacing:inherit}
+button{border:0;padding:0 13px;min-height:36px;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:none;border-radius:40px;cursor:pointer;white-space:nowrap;transition:background .18s,color .18s,opacity .18s}
+button:hover{background:#ffffff20}button:focus-visible,input:focus-visible{outline:2px solid #ff765f;outline-offset:3px}
+button:disabled{opacity:.32;cursor:default}button.on,.white{background:#fff;color:#131416;font-weight:500}.white:hover{background:#e4e4e9}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65;flex:none}
+button.ico{width:36px;padding:0}
+[hidden]{display:none!important}
+#scene,#stage,#flat,#vignette,#touch,#loading,#thumbs{position:absolute;inset:0;width:100%;height:100%}
+#scene{overflow:hidden;user-select:none}#stage canvas{display:block;width:100%;height:100%}
+#flat{background:#343437;display:flex;align-items:center;justify-content:center}
+#flat div{display:flex;box-shadow:0 7px 24px #0004;background:#eeeae4;flex:none;position:relative}
+#flat img,#flat span{display:block;object-fit:contain;background:white;height:100%;width:50%}
+#flat div:after{content:"";position:absolute;left:50%;height:100%;width:1px;background:#1112}
+#flat.one img,#flat.one span{width:100%}#flat.one div:after{display:none}
+
+#vignette{pointer-events:none;background:linear-gradient(#0005,transparent 18%,transparent 77%,#0006);transition:opacity .3s}
+#touch{touch-action:none;cursor:grab}#touch:active{cursor:grabbing}
+#loading{background:#171719;display:grid;place-items:center;z-index:30;color:white;letter-spacing:-1px;font-size:22px}
+#loading:after{position:absolute;content:"";background:white;width:36px;top:calc(50% + 32px);height:2px;animation:pulse .9s infinite alternate}
+@keyframes pulse{from{transform:scaleX(.3)}to{transform:scaleX(1.8)}}
+#hud{position:absolute;inset:0;pointer-events:none;transition:opacity .22s;user-select:none}
+#hud>*{pointer-events:auto}
+.clean #hud,.clean #vignette{opacity:0;visibility:hidden}
+#restore{position:absolute;bottom:18px;right:18px;opacity:.2;display:none}#restore:hover{opacity:1}.clean #restore{display:flex}
+header,footer{position:absolute;left:var(--p);right:var(--p);display:grid;grid-template-columns:1fr max-content 1fr;align-items:center;gap:12px}
+header{top:max(18px,env(safe-area-inset-top));z-index:4}
+footer{bottom:max(20px,env(safe-area-inset-bottom))}
+.row,.pill,.tools,#brand{display:flex;align-items:center}
+.pill,.glass{background:var(--glass);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);border:1px solid var(--edge);box-shadow:0 3px 20px #00000014}
+.pill{border-radius:44px;padding:4px;gap:2px;width:max-content}
+#brand{gap:10px;width:max-content;text-shadow:0 1px 9px #0004;letter-spacing:-1.15px;font-size:24px;font-weight:500}
+#brand svg{width:30px;height:29px;stroke:none;fill:white;filter:drop-shadow(0 1px 3px #0002)}
+#brand small{font-weight:400;font-size:13px;letter-spacing:-.2px;margin-left:5px;opacity:.82;border-left:1px solid #ffffff70;padding-left:14px}
+.tools{justify-self:end;gap:6px}#modes button{padding:0 15px}
+#progress{position:relative;display:grid;gap:8px;justify-items:center}
+#nav{background:#fffffff5;color:#151518;padding:5px;gap:4px;box-shadow:0 3px 24px #0002}
+#nav button:hover{background:#12121210}#nav button.ico{width:39px;height:39px}
+#number{width:137px;font-size:15px;letter-spacing:-.4px;font-weight:500;font-variant-numeric:tabular-nums}
+#number small{opacity:.54;font-size:12px;font-weight:400}
+.sep{height:18px;width:1px;background:currentColor;opacity:.17;margin:0 3px}
+#scrub{width:91%;position:absolute;bottom:54px;filter:drop-shadow(0 1px 1px #0003)}
+input[type=range]{cursor:pointer;appearance:none;height:16px;background:transparent;margin:0;width:100%;--pct:0%}
+input[type=range]::-webkit-slider-runnable-track{height:3px;background:linear-gradient(to right,#fff var(--pct),#ffffff49 var(--pct));border-radius:5px}
+input[type=range]::-webkit-slider-thumb{appearance:none;height:12px;width:12px;margin-top:-4.5px;background:white;border-radius:50%;box-shadow:0 1px 4px #0005}
+input[type=range]::-moz-range-track{height:3px;background:#fff5}input[type=range]::-moz-range-progress{background:white}input[type=range]::-moz-range-thumb{width:12px;height:12px;background:white;border:none;border-radius:50%}
+#lights{gap:5px;padding:7px 11px}
+#lights button{min-height:30px;width:30px;padding:0;display:grid;place-items:center}
+#lights i{display:block;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1px #fff2}
+#lights .here i{outline:1.5px solid white;outline-offset:2px}
+#lit{margin:0 6px 0 3px;font-weight:500;font-size:13px}
+#zoom{font-variant-numeric:tabular-nums;width:56px;padding:0}
+#caption{position:absolute;bottom:90px;left:50%;transform:translate(-50%,0);font-size:12px;color:#fffd;white-space:nowrap;text-shadow:0 1px 5px #0009}
+#panels{position:absolute;right:var(--p);bottom:91px;z-index:8;display:flex;flex-direction:column;gap:8px;align-items:flex-end;max-height:calc(100% - 180px);overflow:auto;scrollbar-width:none;border-radius:22px}
+.panel{flex:none;padding:18px;width:314px;max-width:calc(100vw - 2 * var(--p));border-radius:22px;background:#1a1a1eef}
+h2,h3,p{margin:0}h2{font-size:20px;letter-spacing:-.65px;font-weight:500}h3{font-size:15px;font-weight:500;letter-spacing:-.35px}
+.row{justify-content:space-between;gap:8px}
+.panel .row{min-height:33px}.panel .row button.ico{min-height:30px;width:30px}
+.panel p,.fine{font-size:12px;color:var(--soft);line-height:1.45;margin:8px 0 12px}
+.panel .solid{border-radius:12px;width:100%;margin-top:10px;min-height:40px}
+.panel label{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin:12px 0 4px}
+.panel output{color:#ffffffae}.panel hr{height:1px;background:var(--edge);border:0;margin:14px 0}
+.panel .tray{border-radius:12px;background:#ffffff0e;padding:3px;display:flex;margin-top:10px;gap:3px}
+.tray button{border-radius:9px;flex:1;padding:0 7px;font-size:13px;min-height:32px}
+#cam{position:relative;overflow:hidden;border-radius:12px;background:#101012;margin:10px 0}
+#cam video,#cam canvas{display:block;width:100%;height:auto}#cam video{transform:scaleX(-1)}#cam canvas{position:absolute;inset:0}
+#notice{position:absolute;top:85px;left:50%;transform:translateX(-50%);padding:11px 17px;max-width:88%;border-radius:18px;z-index:20;text-align:center;font-size:13px;background:#171719ee;pointer-events:none}
+#thumbs{z-index:12;padding:0 var(--p);background:#161619f5;overflow:auto;overscroll-behavior:contain}
+#thumbs>.row{position:sticky;top:0;padding:20px 0;background:#161619f9;z-index:2}
+#gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:26px 15px;padding:15px 0 120px}
+#gallery button{display:flex;flex-direction:column;padding:10px;border-radius:12px;line-height:20px;font-variant-numeric:tabular-nums;color:#fffd}
+#gallery button.on{background:#e73119;color:#fff}#gallery img,#gallery canvas{width:100%;object-fit:contain;display:block;aspect-ratio:210/297;background:#eee;border-radius:2px}
+#goto{color:white;background:#ffffff15;font:inherit;padding:9px 12px;width:120px;border-radius:12px;border:1px solid var(--edge)}
+#help dl{font-size:13px;display:grid;grid-template-columns:1fr 1.05fr;row-gap:11px;line-height:1.4}
+#help dd{margin:0;color:var(--soft);text-align:right}
+
+body[data-mode="read"] #lights{visibility:hidden}
+
+#stopmini{position:absolute;top:20px;right:20px;display:none;font-size:12px;padding:6px 13px}
+#stopmini:before{content:"";width:8px;height:8px;border-radius:50%;background:#ff6849}
+.clean.camera-live #stopmini{display:flex}
+.camera-live #gesture:after{content:"";width:7px;height:7px;border-radius:50%;background:#f95433}
+#filedesc{overflow-wrap:anywhere}
+body[data-mode="read"] #vignette{display:none}
+#lights button{position:relative}
+@media(min-width:861px) and (max-width:1000px){#brand{font-size:20px}#modes button{padding:0 9px}#modes svg{width:16px}#actions{gap:0}}
+@media(max-width:385px){#actions button.ico,#actions #gesture,#actions #pdf{padding:0;width:30px}#actions .sep{display:none}#modes button{font-size:12px;padding:0 8px}#lights{padding:4px}#lights button{width:23px}#control{padding:3px}#control button.ico{width:24px}}
+
+#restore,#freeze{z-index:11}
+#freeze{position:absolute;left:50%;top:16%;transform:translateX(-50%)}
+@media(max-width:1150px){#brand small,.tools .btntext{display:none}#modes button{padding:0 11px}#lights{gap:3px}#lit{display:none}#actions button:not(.ico){padding:0 11px}}
+@media(max-width:860px){
+header,footer{grid-template-columns:1fr 1fr;gap:9px}
+#modes{grid-column:1/3;grid-row:2;justify-self:center}
+#progress{grid-column:1/3;grid-row:1;justify-self:center}
+#scrub{bottom:auto;top:-18px;max-width:260px}
+#caption{bottom:147px;font-size:11px}#panels{bottom:132px;max-height:calc(100% - 266px)}
+#notice{top:126px}#brand{font-size:21px}
+#lights{gap:1px;padding:6px 8px}#lights button{width:27px}#lights i{width:20px;height:20px}
+#control{gap:0}#control button.ico{width:31px}#zoom{width:43px;font-size:12px}#freeze{top:22%}
+}
+@media(max-width:530px){
+header{top:max(11px,env(safe-area-inset-top))}footer{bottom:max(12px,env(safe-area-inset-bottom))}
+#brand{gap:5px;font-size:19px}#brand svg{width:24px}#actions{gap:0}#actions button.ico{width:32px}
+#modes button{padding:0 11px;font-size:13px;gap:5px}#modes svg{display:none}
+#control .sep,#control #hide{display:none}#control .ico{width:29px}#control{padding:4px 6px}
+#caption{display:none}#gallery{grid-template-columns:repeat(2,1fr);gap:12px 4px}#thumbs h2{font-size:16px}
+}
+@media(max-height:590px) and (orientation:landscape){
+header,footer{grid-template-columns:1fr max-content 1fr;gap:5px;left:10px;right:10px}
+header{top:7px}footer{bottom:8px}#modes,#progress{grid-column:auto;grid-row:auto}
+#brand{font-size:0}#brand svg{width:26px}#modes svg,#caption,#hide,#lit,#control .sep,#actions #info,#brand small{display:none}
+#modes button{padding:0 9px;font-size:12px}#panels{bottom:66px;max-height:calc(100% - 126px)}
+#number{width:90px}#number small{display:none}#scrub{bottom:48px;top:auto;width:190px}
+#nav button.ico,#actions button.ico{width:31px;height:32px;min-height:32px}
+#lights{gap:0;padding:6px}#lights button{width:26px}#lights i{width:19px;height:19px}
+#control button.ico{width:28px}#zoom{width:36px;font-size:11px}#control{gap:0}
+}
+#inspect{justify-self:center}
+#inspect button{font-size:13px}
+#inspect .white{margin-left:5px;min-height:39px}
+#inspect button:not(.white).on{background:#ffffff23;color:white}
+body[data-mode="spine"] #progress{display:none}
+body:not([data-mode="spine"]) #inspect{display:none}
+
+#brand{font-size:22px}
+@media(min-width:1151px) and (max-width:1340px){#brand small{display:none}#actions .btntext{display:none}#modes button{padding:0 13px}}
+@media(max-width:1080px){#brand small{display:none}#modes button{padding:0 10px}#modes svg{display:none}}
+@media(min-width:861px) and (max-width:970px){#inspect button{padding:0 11px}}
+@media(max-width:860px){#inspect{grid-column:1/3;grid-row:1}#inspect button{padding:0 11px}#actions button{padding:0 9px}}
+@media(max-width:530px){#modes button{padding:0 9px;font-size:12px}#inspect button{padding:0 10px;font-size:12px}#inspect button.white svg{display:none}#inspect .white{margin-left:0}#actions{gap:1px}#inspect{max-width:calc(100vw - 20px);gap:0}}
+@media(max-width:390px){#modes button{padding:0 6px}#modes,#inspect{gap:0}#inspect button{padding:0 8px}#control #minus,#control #plus{width:27px}#control{padding:4px}}
+@media(max-width:350px){#modes button,#inspect button{font-size:11px;padding:0 5px}#modes button{letter-spacing:-.15px}#actions .ico{width:25px}#lights button{width:22px}}
+@media(max-height:590px) and (orientation:landscape){#inspect{grid-column:auto;grid-row:auto}#inspect button{padding:0 6px;font-size:11px}#inspect button.white svg{display:none}#modes button{padding:0 7px}#inspect .white{margin:0}#modes{gap:0}#actions button{width:31px}#brand{font-size:0}#brand small{display:none}}
+@media(max-width:610px){#inspect button{padding-inline:8px;font-size:11px}#inspect #openbook{font-size:0;gap:0}#inspect{max-width:calc(100vw - 14px);gap:1px}}
+ 
+#loading{background:#000;z-index:60}
+#loading span{display:block;background:#161616a8;border:1px solid #fff3;padding:.65rem 1.25rem;border-radius:2rem;backdrop-filter:blur(9px)}
+#loading:after{top:calc(50% + 41px)}
+#downloadPdf{color:inherit;display:flex;align-items:center;justify-content:center;width:34px;height:34px;flex-shrink:0;border-radius:50%}
+#downloadPdf:hover{background:#ffffff1a}
+#accessGate{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;background:#111112;z-index:90;padding:16px}
+#accessGate section{display:grid;gap:12px;width:min(370px,100%);border-radius:30px;background:#fff;color:#171719;padding:26px;letter-spacing:-.02em}
+#accessGate strong{font-size:24px;font-weight:500;line-height:1.13}
+#accessGate label,#accessGate a{color:#626261}
+#accessGate a{text-align:center}
+#accessGate input,#accessGate button{font-size:16px;padding:12px 16px;min-width:0;width:100%;border:0;border-radius:16px}
+#accessGate button{background:#de321b;color:white;font-weight:500}
+#accessGate input{background:#f1f1ef;color:#171719;color-scheme:light}
+#accessGate p{margin:0;color:#a52a14}
+#accessGate p:empty{display:none}
+#accessGate :is(section,input,button){corner-shape:superellipse(1.8)}
+</style>
+<link rel="stylesheet" href="viewer/navigation.css?v=studio9">
+<style>#formations #spatial{background:#ffffff19;color:white;border:0;border-radius:20px;padding:7px 10px;font-size:13px;width:114px;flex-shrink:0}#spatial option{color:#222;background:white}body #formations{max-width:calc(100vw - 20px);overflow-x:auto;justify-content:flex-start;scrollbar-width:thin}body #formations button:not(#gather){min-width:max-content;padding-inline:9px;font-size:13px}body.studio-clean #hud,body.studio-clean #restore,body.studio-clean #direct,body.studio-clean #vignette{display:none!important}</style></head>
+<body data-mode="studio">
+<div id="scene">
+<div id="stage"></div>
+<div id="flat" hidden><div></div></div>
+<div id="vignette"></div><div id="touch"></div>
+</div>
+<div id="hud">
+<header>
+<div id="brand"><svg aria-hidden="true" viewBox="0 0 37 32"><path d="M12 0H37V6.5H12zM8 8.5H33V15H8zM4 17H29V23.5H4zM0 25.5H25V32H0z"/></svg><span id="bookTitle">Сдвиг</span></div>
+<nav class="pill" id="modes" aria-label="Режим">
+<a href="#binding" data-mode="spine" data-i="spine">Переплёт</a>
+<a href="#studio" data-mode="studio" class="on" data-i="box">Студия</a>
+<a href="#reading" data-mode="read" data-i="read">Чтение</a>
+<a href="#flatplan" data-mode="plan" data-i="grid">Флэтплан</a>
+<a href="#flight" data-mode="orbit" data-i="orbit">Полёт</a>
+</nav>
+<div class="tools pill" id="actions">
+<a id="downloadPdf" title="Скачать оригинал PDF" aria-label="Скачать оригинал PDF" hidden download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<button id="gesture" title="Управление руками" data-i="hand"><span class="btntext">Жесты</span></button><div class="sep"></div>
+<button class="ico share" id="share" title="Скопировать ссылку на этот вид" data-i="link"></button><button class="ico" id="info" title="Как управлять книгой" data-i="help"></button><button class="ico" id="full" title="На весь экран" data-i="full"></button></div>
+</header>
+<div class="pill" id="flightTools" role="group" aria-label="Ракурс в полёте">
+<button data-flight="spread" class="on">Разворот</button><button data-flight="case">Обложка</button><button data-flight="seam">Корешок</button><button data-flight="reverse">Оборот</button>
+<div class="sep"></div><button id="circle" data-i="orbit" title="Включить или остановить облёт" aria-pressed="false">Облёт</button>
+<button id="scatter" data-i="scatter" title="Разлететься по разворотам · X">Разлёт</button>
+<button id="play40" data-i="play" title="Автоматический показ · 40 секунд">Показ 40 с</button>
+</div>
+<div class="pill" id="formations" role="group" aria-label="Разлёт разворотов" hidden>
+<button data-form="archive" data-i="archive">Архив</button>
+<button data-form="tunnel" data-i="tunnel">Тоннель</button>
+<button data-form="wave" data-i="wave">Волна</button>
+<button data-form="fan" data-i="fan" title="Веер · тяни вбок для выбора, вверх для увеличения">Веер</button>
+<button data-form="ring" data-i="orbit" title="Орбита · вращай мышью или прокруткой">Орбита</button>
+<button data-form="table" data-i="grid" title="Объёмный флэтплан">3D-стол</button>
+<select id="spatial" aria-label="Пространство"><option disabled value="">Ещё виды</option><option value="gravity">Гравитация</option><option value="explode">Взрыв-схема</option><option value="gallery">Галерея</option><option value="layers">Слои</option><option value="custom">Композиция</option></select>
+<div class="sep"></div><button id="gather" data-i="read" title="Вернуть открытый разворот · X">Собрать</button>
+</div>
+<div id="bookDetails" hidden><button id="rear" hidden>Задняя крышка</button><button id="unwrap" hidden>Снять суперобложку</button><button id="panelLeft" hidden></button><button id="panelRight" hidden></button><button id="bookmark" hidden>К закладке</button></div>
+<div id="caption"></div>
+<footer>
+<div id="readingView" class="pill" aria-label="Вид чтения"><button data-view="one" data-i="page" title="Одна страница"><span>Страница</span></button><button data-view="pair" data-i="read" title="Разворот"><span>Разворот</span></button></div>
+<div id="lights" class="pill"><span id="lit"></span>
+<button data-light="0" title="Луч"><i style="background:linear-gradient(130deg,#252637 28%,#9b9488 29%,#393e4d 75%)"></i></button>
+<button data-light="1" title="Лён"><i style="background:linear-gradient(125deg,#f2e4cd,#a48a6a)"></i></button>
+<button data-light="2" title="Кобальт"><i style="background:linear-gradient(125deg,#476ffa,#07154d)"></i></button>
+<button data-light="3" title="Киноварь"><i style="background:linear-gradient(125deg,#ff4d25,#930e0a)"></i></button>
+<button id="rigs" data-i="sun" title="Сценический свет" aria-expanded="false"></button>
+<button class="sound" title="Включить звук бумаги" aria-pressed="false"></button>
+<div id="lightMenu" class="glass" hidden>
+<button data-set="4"><i></i>Галерея</button>
+<button data-set="5"><i></i>Бездна</button>
+<button data-set="6"><i></i>Сканер</button>
+<button data-set="7"><i></i>Красная комната</button>
+</div>
+<button id="lightBox" data-i="sun" title="Подсветка снизу" aria-pressed="false">На просвет</button>
+<label id="shapeTune" hidden><span>Размах</span><input id="shapeAmount" type="range" min="0" max="100" step="1" value="68"></label>
+</div>
+<div class="pill" id="inspect">
+<button data-closeup="case" class="on">Обложка</button><button data-closeup="seam">Корешок</button><button data-closeup="head">Торец</button><button data-closeup="macro" title="Рассмотреть переплёт вблизи">Макро</button><button data-closeup="top">Сверху</button>
+<button id="openbook" class="white" aria-label="Открыть книгу"><span>Открыть<span class="long"> книгу</span></span><svg viewBox="0 0 24 24"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
+</div>
+<div id="showplay" class="pill" hidden>
+<button id="backForm" class="ico" data-i="left" title="Предыдущая форма · ←"></button>
+<button id="motion" title="Движение · Пробел"></button>
+<button id="nextForm" class="ico" data-i="right" title="Следующая форма · →"></button>
+<div class="sep"></div><button id="curtain" title="Собрать, закрыть книгу и погасить свет · C">Финал</button>
+</div>
+<div class="pill" id="deskbar" hidden>
+<input id="browseScrub" type="range" min="1" max="1" step="1" aria-label="Выбрать разворот" hidden>
+<button id="leafPrev" class="ico" data-i="left" title="Предыдущий разворот"></button>
+<button id="examine" title="Приблизить разворот"></button>
+<button id="leafNext" class="ico" data-i="right" title="Следующий разворот"></button>
+<div class="sep"></div>
+<button id="turnLeaf" data-i="crease" title="Согнуть разворот · F" aria-pressed="false">Сгиб</button>
+<button id="toSpread" data-i="read">В книгу</button>
+<button id="tidy" class="ico" data-i="grid" title="Вернуть развороты на места"></button>
+</div>
+<div id="progress"><input id="scrub" aria-label="Выбрать страницу" type="range" min="1" max="1" value="1">
+<div id="nav" class="pill"><button id="gallerybtn" class="ico" data-i="grid" title="Флэтплан · G"></button><div class="sep"></div><button id="prev" class="ico" data-i="left" title="Назад"></button><button id="number" title="Перейти к странице">1</button><button id="next" class="ico" data-i="right" title="Дальше"></button><div class="sep"></div><button id="play" class="ico" title="Автопоказ" data-i="play"></button></div>
+</div>
+<div id="control" class="tools pill">
+<button id="topView" data-i="overhead" title="Вид сверху · T" aria-pressed="false"><span>Сверху</span></button>
+<button id="rotateView" class="ico" data-i="orbit" title="Вращать за книгу" aria-pressed="false"></button><button id="minus" class="ico" title="Отдалить" data-i="minus"></button><button id="zoom" title="Вернуть исходный вид">100%</button><button id="plus" class="ico" title="Приблизить" data-i="plus"></button><div class="sep"></div><button class="ico" id="gear" data-i="sliders" title="Книга и свет"></button><button class="ico" id="hide" data-i="eye" title="Скрыть интерфейс · H"></button></div>
+</footer>
+<div id="panels">
+<section id="tweak" class="panel glass" hidden>
+<div class="row"><h2>Книга и свет</h2><button class="ico close" data-i="x" title="Закрыть"></button></div>
+<div id="stitchChoice" role="group" class="tray" aria-label="Нить переплёта" hidden><button data-sewing="1">С нитью</button><button data-sewing="0">Без нити</button></div>
+<div id="physical">
+<p><span id="pageSize">Формат PDF</span> · <span id="stockName">Белая сатиновая</span> бумага</p>
+<label>Подъём краёв<output></output></label><input aria-label="Подъём краёв" id="open" type="range" value="0">
+<label>Изгиб листа<output></output></label><input aria-label="Изгиб листа" id="curve" type="range" value="12">
+<label title="Ниже — плотный лист, выше — мягкий">Гибкость бумаги<output></output></label><input aria-label="Гибкость бумаги" id="flexLeaf" title="Меняет изгиб и запаздывание края при перелистывании" type="range" value="37">
+<label>Яркость света<output></output></label><input aria-label="Яркость света" id="exposure" type="range" min="45" max="155" value="100">
+<hr><label>Просвет бумаги<output></output></label><input aria-label="Просвет бумаги" type="range" id="translucency" value="12">
+<hr><div class="row"><h3>Загнуть уголок</h3><button id="unfold">Разогнуть</button></div>
+<div class="tray" id="corners"><button data-corner="LT">↖</button><button data-corner="RT">↗</button><button data-corner="LB">↙</button><button data-corner="RB" class="on">↘</button></div>
+<label>Сгиб<output></output></label><input aria-label="Сгиб" id="fold" type="range" value="0">
+<p>Потяни уголок по диагонали к центру. Движение вбок перелистнёт страницу.</p><hr>
+</div>
+<div class="row"><h3>Автопоказ</h3><span id="seconds">8 с</span></div><input id="interval" type="range" min="3" max="30" value="8" aria-label="Время на разворот">
+<div class="tray" id="layout"><button data-view="pair">Разворот</button><button data-view="one">По странице</button></div>
+<button class="solid white" id="reset">Исходный вид</button>
+</section>
+<section id="handpanel" class="panel glass" hidden>
+<div class="row"><h2>Управление руками</h2><button class="ico close" data-i="x" title="Закрыть и отключить камеру"></button></div>
+<div id="cam" hidden><video id="video" playsinline muted></video><canvas id="pose"></canvas></div>
+<p id="handstatus" aria-live="polite">Для загрузки MediaPipe нужен интернет. Камера включится по кнопке. Видео обрабатывается на этом устройстве.</p>
+<dl>
+<dt>Развести ладони</dt><dd>Разлёт</dd>
+<dt>Свести ладони</dt><dd>Собрать книгу</dd>
+<dt>Взмах вбок</dt><dd>Листать или сменить форму</dd>
+<dt>Два пальца</dt><dd>Масштаб</dd>
+<dt>Ладонь на ½ с</dt><dd>Пауза и продолжение</dd>
+<dt>Кулак на ½ с</dt><dd>Закрыть и погасить свет</dd>
+<dt>Щипок на 3D-столе</dt><dd>Взять разворот</dd>
+</dl>
+<p>Начни с двух раскрытых ладоней рядом. Для зума разведи большой и указательный пальцы, остальные согни. После финала взмахни рукой, чтобы открыть книгу.</p>
+<p>На столе сведи большой и указательный пальцы над разворотом. Перемести его или поднеси руку ближе к камере для просмотра.</p>
+<button class="solid" id="rehearse">Полёт без меню · H</button>
+<button class="solid white" id="startcam">Включить камеру</button>
+</section>
+<section id="help" class="panel glass" hidden>
+<div class="row"><h2>Как смотреть</h2><button class="ico close" data-i="x" title="Закрыть"></button></div>
+<p id="edition"></p><p id="byline"></p>
+<dl><dt>Листать</dt><dd>Свайп по листу или ← →</dd><dt>Повернуть</dt><dd>Тяни за фон или зажми Alt</dd><dt>Загнуть угол</dt><dd>Потяни по диагонали</dd><dt>Сверху</dt><dd>T в студии</dd><dt>Приблизить</dt><dd>Колесо или двойной клик</dd><dt>Сдвинуть</dt><dd>Shift и перетаскивание</dd><dt>Сбросить вид</dt><dd>0</dd><dt>Флэтплан</dt><dd>G</dd><dt>Сменить свет</dt><dd>1 — 4</dd><dt>Автопоказ</dt><dd>Пробел</dd><dt>Скрыть меню</dt><dd>H</dd><dt>Разлёт / сборка</dt><dd>X</dd><dt>Сменить форму</dt><dd>← →</dd><dt>Пауза в разлёте</dt><dd>Пробел</dd><dt>Финал / открыть</dt><dd>C</dd></dl>
+<p>Во флэтплане нажми на миниатюру, чтобы читать разворот, или на номер под ней, чтобы открыть одну страницу. <span id="linkHint">Кнопка с цепочкой копирует ссылку на текущий вид.</span></p><p>В «Полёте» нажми «Облёт», чтобы осмотреть книгу по кругу. В «Переплёте» выбери «Корешок» для крупного плана.</p>
+<p>Быстро проведи вверх или вниз по внешнему обрезу, чтобы пролистать несколько разворотов. На 3D-столе тяни за любую половину разворота. Клик приближает его, F сгибает и расправляет. Включи «На просвет» и наложи два разворота друг на друга.</p>
+<p>«Показ 40 с» в «Полёте» запускается без камеры. Пробел ставит показ на паузу, стрелки переключают сцены, Esc возвращает книгу. Звук включается отдельно.</p>
+<p>В «Волне» тяни разворот вдоль волны, в «Тоннеле» — вверх или вниз. За фон можно вращать всю сцену. Нажми на любую половину разворота, чтобы рассмотреть его целиком. Esc вернёт тебя к тому же месту.</p>
+<p>В «Веере» и «Орбите» выбирай разворот движением вбок, колёсиком или стрелками. Потяни вверх, чтобы увеличить его, и вниз, чтобы отложить. F меняет сгиб, Enter открывает разворот в книге. «Орбиту» можно крутить по кругу.</p>
+<p>Чтобы прочитать детали, разведи два пальца или прокрути колёсико над раскрытым разворотом. Перемещай его одним пальцем. Нажми один раз, чтобы снова увидеть пару целиком.</p>
+</section>
+</div>
+</div>
+<section id="thumbs" aria-labelledby="overview" hidden>
+<div id="fpHead">
+<div id="fpTitle"><h2 id="overview">Флэтплан</h2><span id="fpCount"></span></div>
+<div class="pill" id="fpType"><button id="fpPairs" data-i="read">Развороты</button><button id="fpPages" data-i="page">Страницы</button><button id="fpTable" data-i="box">3D-стол</button></div>
+<div id="fpEnd"><button id="fpShare" class="ico share" title="Скопировать ссылку на флэтплан" data-i="link"></button><button class="ico white" data-i="x" id="closethumbs" title="Вернуться к книге"></button></div>
+<div id="fpNav">
+
+<div class="row" id="fpJump"><label for="goto">Стр.</label><input id="goto" inputmode="numeric" type="number" aria-label="Номер страницы" min="1" max="1"><button id="jump" title="Читать выбранную страницу">Читать</button></div>
+<div class="row" id="fpScale"><button id="fpMinus" class="ico" data-i="minus" title="Уменьшить миниатюры"></button><span data-i="grid"></span><button id="fpPlus" class="ico" data-i="plus" title="Увеличить миниатюры"></button></div>
+</div>
+</div>
+<div id="gallery"></div>
+</section>
+<dialog id="linkSheet" class="glass"><div class="row"><h3>Ссылка на книгу</h3><button id="closeLink" class="ico" data-i="x" title="Закрыть"></button></div><input readonly id="address" aria-label="Ссылка"></dialog>
+<button id="restore" class="pill ico" data-i="eye" title="Показать меню"></button>
+<div id="direct" class="pill" hidden role="group" aria-label="Управление показом">
+<button id="prevCue" data-i="left" class="ico" title="Предыдущая сцена"></button>
+<button id="pause40" class="ico" title="Пауза"></button>
+<button id="nextCue" data-i="right" class="ico" title="Следующая сцена"></button>
+<input type="range" id="clock40" min="0" max="40" step=".05" value="0" aria-label="Время показа">
+<span id="time40">00 / 40</span>
+<button class="sound ico" title="Включить звук бумаги" aria-pressed="false"></button>
+<button id="exit40" data-i="x" class="ico" title="Выйти из показа · Esc"></button>
+</div>
+<button class="pill" id="stopmini">Выключить камеру</button><button id="freeze" class="white" hidden>Продолжить</button>
+<div id="notice" role="status" hidden></div>
+<form id="accessGate" hidden>
+ <section>
+  <strong>Книга под паролем</strong>
+  <label for="gateCode">Введи пароль от автора</label>
+  <input id="gateCode" name="password" maxlength="160" type="password" autocomplete="current-password" required>
+  <p role="alert"></p>
+  <button type="submit">Открыть книгу</button>
+  <a hidden target="_blank" rel="noopener noreferrer">Открыть в новом окне</a>
+ </section>
+</form>
+<div id="loading" role="status"><span>Сдвиг</span></div>
+<div id="error" role="alert" hidden>
+ <div><h2>Не удалось открыть книгу</h2><p></p><button class="white" id="retry">Повторить</button></div>
+</div>
+
+<script defer src="viewer/hands.js?v=8.1"></script>
+<script defer src="viewer/space.js?v=studio10"></script>
+
+</body></html>
