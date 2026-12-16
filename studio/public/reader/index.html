@@ -169,7 +169,7 @@ body:not([data-mode="spine"]) #inspect{display:none}
 #accessGate p:empty{display:none}
 #accessGate :is(section,input,button){corner-shape:superellipse(1.8)}
 </style>
-<link rel="stylesheet" href="viewer/navigation.css?v=studio15">
+<link rel="stylesheet" href="viewer/navigation.css?v=studio16">
 <style>#formations #spatial{background:#ffffff19;color:white;border:0;border-radius:20px;padding:7px 10px;font-size:13px;flex-shrink:0}#spatial option{color:#222;background:white}body #formations{max-width:calc(100vw - 20px);overflow-x:auto;justify-content:flex-start;scrollbar-width:thin}body #formations button:not(#gather){min-width:max-content;padding-inline:9px;font-size:13px}body.studio-clean #hud,body.studio-clean #restore,body.studio-clean #direct,body.studio-clean #vignette{display:none!important}</style></head>
 <body data-mode="studio">
 <div id="scene">
@@ -190,8 +190,8 @@ body:not([data-mode="spine"]) #inspect{display:none}
 <details id="previewTools"><summary class="pill" aria-controls="actions lights readingView control" aria-label="Инструменты просмотра" title="Инструменты просмотра"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg></summary></details>
 <div class="tools pill" id="actions">
 <a id="downloadPdf" title="Скачать оригинал PDF" aria-label="Скачать оригинал PDF" hidden download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
-<button id="gesture" title="Управление руками" data-i="hand"><span class="btntext">Жесты</span></button><div class="sep"></div>
-<button class="ico share" id="share" title="Скопировать ссылку на этот вид" data-i="link"></button><button class="ico" id="info" title="Как управлять книгой" data-i="help"></button><button class="ico" id="full" title="На весь экран" data-i="full"></button></div>
+<button id="gesture" title="Управление руками" aria-controls="handpanel" aria-expanded="false" data-i="hand"><span class="btntext">Жесты</span></button><div class="sep"></div>
+<button class="ico share" id="share" title="Скопировать ссылку на этот вид" data-i="link"></button><button class="ico" id="info" title="Как управлять книгой" data-i="help" aria-controls="help" aria-expanded="false"></button><button class="ico" id="full" title="На весь экран" data-i="full"></button></div>
 </header>
 <div class="pill" id="flightTools" role="group" aria-label="Ракурс в полёте">
 <button data-flight="spread" class="on">Разворот</button><button data-flight="case">Обложка</button><button data-flight="seam">Корешок</button><button data-flight="reverse">Оборот</button>
@@ -278,8 +278,9 @@ body:not([data-mode="spine"]) #inspect{display:none}
 </section>
 <section id="handpanel" class="panel glass" hidden>
 <div class="row"><h2>Управление руками</h2><button class="ico close" data-i="x" title="Закрыть и отключить камеру"></button></div>
-<div id="cam" hidden><video id="video" playsinline muted></video><canvas id="pose"></canvas></div>
+<span id="cam" aria-hidden="true" hidden><video id="video" playsinline muted></video><canvas id="pose"></canvas></span>
 <p id="handstatus" aria-live="polite">Для загрузки MediaPipe нужен интернет. Камера включится по кнопке. Видео обрабатывается на этом устройстве.</p>
+<div id="handGuide">
 <dl>
 <dt>Развести ладони</dt><dd>Разлёт</dd>
 <dt>Свести ладони</dt><dd>Собрать книгу</dd>
@@ -289,13 +290,21 @@ body:not([data-mode="spine"]) #inspect{display:none}
 <dt>Кулак на ½ с</dt><dd>Закрыть и погасить свет</dd>
 <dt>Щипок на 3D-столе</dt><dd>Взять разворот</dd>
 </dl>
-<p>Начни с двух раскрытых ладоней рядом. Для зума разведи большой и указательный пальцы, остальные согни. После финала взмахни рукой, чтобы открыть книгу.</p>
-<p>На столе сведи большой и указательный пальцы над разворотом. Перемести его или поднеси руку ближе к камере для просмотра.</p>
-<button class="solid" id="rehearse">Полёт без меню · H</button>
+<p>Начни с двух раскрытых ладоней рядом. Для зума разведи большой и указательный пальцы, остальные согни. После финала открой книгу взмахом.</p>
+<p>На 3D-столе захвати разворот щипком. Перемести его или поднеси руку к камере, чтобы рассмотреть детали.</p>
+<p id="handPrivacy">Видео остаётся на устройстве. Нажми на кружок, чтобы выключить камеру.</p>
+<button class="solid" id="rehearse">Полёт без меню<span> · H</span></button>
+</div>
 <button class="solid white" id="startcam">Включить камеру</button>
 </section>
 <section id="help" class="panel glass" hidden>
-<div class="row"><h2>Как смотреть</h2><button class="ico close" data-i="x" title="Закрыть"></button></div>
+<div class="row"><h2>Как смотреть</h2>
+<div id="helpTopics" class="tray" role="group" aria-label="Раздел справки">
+<button id="helpBook" aria-controls="bookGuide" aria-pressed="true">Книга</button>
+<button id="helpHands" aria-controls="handGuide" aria-pressed="false">Жесты</button>
+</div>
+<button class="ico close" data-i="x" title="Закрыть"></button></div>
+<div id="bookGuide">
 <p id="edition"></p><p id="byline"></p>
 <dl><dt>Листать</dt><dd>Свайп по листу или ← →</dd><dt>Повернуть</dt><dd>Тяни за фон или зажми Alt</dd><dt>Загнуть угол</dt><dd>Потяни по диагонали</dd><dt>Сверху</dt><dd>T в студии</dd><dt>Приблизить</dt><dd>Колесо или двойной клик</dd><dt>Сдвинуть</dt><dd>Shift и перетаскивание</dd><dt>Сбросить вид</dt><dd>0</dd><dt>Флэтплан</dt><dd>G</dd><dt>Сменить свет</dt><dd>1 — 4</dd><dt>Автопоказ</dt><dd>Пробел</dd><dt>Скрыть меню</dt><dd>H</dd><dt>Разлёт / сборка</dt><dd>X</dd><dt>Сменить форму</dt><dd>← →</dd><dt>Пауза в разлёте</dt><dd>Пробел</dd><dt>Финал / открыть</dt><dd>C</dd></dl>
 <p>Во флэтплане нажми на миниатюру, чтобы читать разворот, или на номер под ней, чтобы открыть одну страницу. <span id="linkHint">Кнопка с цепочкой копирует ссылку на текущий вид.</span></p><p>В «Полёте» нажми «Облёт», чтобы осмотреть книгу по кругу. В «Переплёте» выбери «Корешок» для крупного плана.</p>
@@ -305,6 +314,7 @@ body:not([data-mode="spine"]) #inspect{display:none}
 <p>В «Волне» тяни разворот вдоль волны, в «Тоннеле» — вверх или вниз. За фон можно вращать всю сцену. Нажми на любую половину разворота, чтобы рассмотреть его целиком. Esc вернёт тебя к тому же месту.</p>
 <p>В «Веере» и «Орбите» выбирай разворот движением вбок, колёсиком или стрелками. Потяни вверх, чтобы увеличить его, и вниз, чтобы отложить. F меняет сгиб, Enter открывает разворот в книге. «Орбиту» можно крутить по кругу.</p>
 <p>Чтобы прочитать детали, разведи два пальца или прокрути колёсико над раскрытым разворотом. Перемещай его одним пальцем. Нажми один раз, чтобы снова увидеть пару целиком.</p>
+</div>
 </section>
 </div>
 </div>
@@ -360,6 +370,6 @@ if (parent !== window && !new URLSearchParams(location.search).has('preview')) {
 }
 </script>
 <script defer src="viewer/hands.js?v=8.2"></script>
-<script defer src="viewer/space.js?v=flat-180-3"></script>
+<script defer src="viewer/space.js?v=flat-180-4"></script>
 
 </body></html>

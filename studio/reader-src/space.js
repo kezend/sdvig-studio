@@ -1404,20 +1404,65 @@ function fallback(){
 
 // Navigation and the contact sheet
 const panels={tweak:'gear',handpanel:'gesture',help:'info'};
+const compactHands=matchMedia('(max-width:860px), (max-height:590px) and (orientation:landscape), (pointer:coarse) and (max-width:1180px)');
+function helpTopic(gestures){
+ $('helpHands').setAttribute('aria-pressed',String(gestures));
+ $('helpBook').setAttribute('aria-pressed',String(!gestures));
+ $('bookGuide').hidden=gestures;
+ $('handGuide').hidden=compactHands.matches&&!gestures;
+ $('panels').scrollTop=0
+}
+function handControls(){
+ const live=compactHands.matches&&document.body.classList.contains('camera-live');
+ const button=$('gesture');
+ const title=live?'Выключить камеру':'Управление руками';
+ button.title=title;button.setAttribute('aria-label',title);
+ const suspended=!$('help').hidden||!$('tweak').hidden;
+ button.setAttribute('aria-expanded',String(!live&&!$('handpanel').hidden&&!(compactHands.matches&&suspended)));
+ $('info').setAttribute('aria-expanded',String(!$('help').hidden));
+ $('handpanel').classList.toggle('suspended',suspended)
+}
+function handLayout(){
+ const small=compactHands.matches,cam=$('cam'),video=$('video');
+ document.body.classList.toggle('compact-hands',small);
+ // The detector keeps the same stream and overlay across rotations.
+ const container=small?$('gesture'):$('handpanel');
+ if(cam.parentNode!==container){
+  const before=small?null:$('handstatus');
+  if(container.moveBefore)container.moveBefore(cam,before);
+  else container.insertBefore(cam,before);
+  if(video.srcObject&&video.paused)video.play().catch(()=>{})
+ }
+ if(small)$('help').append($('handGuide'));
+ else $('handpanel').insertBefore($('handGuide'),$('startcam'));
+ handControls();
+ helpTopic(small&&!$('handpanel').hidden)
+}
+compactHands.addEventListener('change',handLayout);
+handLayout();
+on('helpBook',()=>helpTopic(false));
+on('helpHands',()=>helpTopic(true));
 function closePanel(id){
  const panel=$(id);if(panel.hidden)return;
  panel.hidden=true;
  if(panels[id])$(panels[id]).classList.remove('on');
- if(id==='handpanel'){connecting=false;hands.stop();setPause(false);camUI(false)}
+ if(id==='handpanel'){connecting=null;hands.stop()}
+ handControls()
 }
 function panel(id,show=$(id).hidden){
  Object.keys(panels).forEach(key=>{if(key!==id&&key!=='handpanel')closePanel(key)});
  if(!show){closePanel(id);return}
  $(id).hidden=false;if(panels[id])$(panels[id]).classList.add('on');
+ if(id==='help')helpTopic(compactHands.matches&&!$('handpanel').hidden);
+ handControls();
  $('panels').scrollTop=id==='handpanel'?$('panels').scrollHeight:0
 }
 all('.close').forEach(b=>b.onclick=()=>closePanel(b.closest('section').id));
-on('gesture',()=>panel('handpanel'));on('gear',()=>panel('tweak'));on('info',()=>panel('help'));
+on('gesture',()=>{
+ const prompt=compactHands.matches&&!hands.active&&$('handpanel').classList.contains('suspended');
+ panel('handpanel',prompt||$('handpanel').hidden)
+});
+on('gear',()=>panel('tweak'));on('info',()=>panel('help'));
 all('[data-closeup]').forEach(b=>b.onclick=()=>{closeup(b.dataset.closeup);recordRoute()});
 on('openbook',openFromCover);
 all('[data-flight]').forEach(b=>b.onclick=()=>{
@@ -1612,7 +1657,11 @@ function followHash(){
 window.addEventListener('hashchange',followHash);
 // No camera or MediaPipe request before the opt-in here.
 function camUI(active){
- $('cam').hidden=!active;$('startcam').textContent=active?'Выключить камеру':'Включить камеру'
+ const focused=document.activeElement===$('startcam');
+ $('cam').hidden=!active;$('startcam').textContent=active?'Выключить камеру':'Включить камеру';
+ document.body.classList.toggle('camera-live',active);
+ handControls();
+ if(active&&compactHands.matches&&focused)$('gesture').focus({preventScroll:true})
 }
 const hands=window.SdvigHands.create({
  video:$('video'),canvas:$('pose'),
@@ -1657,18 +1706,27 @@ const hands=window.SdvigHands.create({
  paused:setPause,
  status:(msg,kind)=>{
   $('handstatus').textContent=msg||'Камера выключена';
-  if(kind==='off'||kind==='error'){camUI(false);setPause(false);document.body.classList.remove('camera-live')}
-  if(kind==='ready'||kind==='tracking'){camUI(true);if(hands.active)document.body.classList.add('camera-live')}
+  $('handstatus').dataset.state=kind;
+  if(kind==='off'||kind==='error'){camUI(false);setPause(false)}
+  if((kind==='ready'||kind==='tracking')&&hands.active&&$('cam').hidden)camUI(true)
  }
 });
-let connecting=false;
+let connecting=null;
 on('startcam',async()=>{
- if(connecting||hands.active){hands.stop();connecting=false;camUI(false);setPause(false);return}
- connecting=true;$('startcam').textContent='Отменить';
- try{const ok=await hands.start();camUI(ok);if(ok)document.body.classList.add('camera-live')}catch(e){console.error(e);camUI(false);$('handstatus').textContent='Не удалось включить камеру.'}finally{connecting=false}
+ if(connecting||hands.active){connecting=null;hands.stop();return}
+ const attempt=connecting={};
+ $('startcam').textContent='Отменить';
+ try{
+  const ok=await hands.start();
+  if(connecting===attempt&&ok&&$('cam').hidden)camUI(true)
+ }catch(e){
+  if(connecting!==attempt)return;
+  console.error(e);camUI(false);$('handstatus').dataset.state='error';$('handstatus').textContent='Не удалось включить камеру.'
+ }finally{if(connecting===attempt)connecting=null}
 });
 on('freeze',()=>hands.resume());on('stopmini',()=>closePanel('handpanel'));
 on('rehearse',async()=>{
+ if(compactHands.matches)closePanel('help');
  if(mode!=='orbit')await navigate({mode:'orbit',page,look});
  if(mode==='orbit'&&!document.body.classList.contains('clean'))clean()
 });
@@ -1932,6 +1990,7 @@ window.addEventListener('keydown',e=>{if($('linkSheet').open||routing||!initiali
  }
  if(e.key==='Escape'){
   if(!$('thumbs').hidden)closeGallery();
+  else if(compactHands.matches&&!$('help').hidden)closePanel('help');
   else if(!$('lightMenu').hidden)lightMenu(false);
   else if(desk.close)inspectPrint();
   else if(show.goal==='closed'||inField())gather();
