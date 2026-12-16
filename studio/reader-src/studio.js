@@ -59,10 +59,10 @@ export function studio(el,model,invalidate=()=>{},trim={x:1,y:1},total=125,url,p
  Object.assign(key.shadow.camera,{left:-3.65,right:3.65,top:3.65,bottom:-3.65,near:.05,far:20});
  key.shadow.camera.updateProjectionMatrix();
  key.shadow.bias=-.000043;key.shadow.normalBias=.00175;
- const softShadow=areaShadow(innerWidth<760);
+ const softShadow=areaShadow(innerWidth<760),pageShadow=areaShadow(innerWidth<760,true);
  const stitches={value:0},stitchMap={value:stitchOcclusion(model)},trace={value:Array.from({length:21},()=>new T.Vector2())};
  const pileHeight={value:new T.Vector2(.14,.14)},closingAngle={value:0},layFlat={value:0};
- const transmission={value:defaults.translucency/100},turnPhase={value:0};
+ const transmission={value:defaults.translucency/100},turnPhase={value:0},flatTurn={value:0};
  renderer.shadowMap.autoUpdate=false;
  renderer.shadowMap.needsUpdate=true;
  rim.position.set(1.3,3.9,1.58);
@@ -159,13 +159,13 @@ export function studio(el,model,invalidate=()=>{},trim={x:1,y:1},total=125,url,p
   }
   const target=ground?'ground':yarn?'cotton':cloth?'case':paper?(hasBack?(moving?'turn':'leaf'):'under'):cap?'cover':seam?'fold':edges?'edges':slips?'slip':'board';
   mat.customProgramCacheKey=()=>obj.name==='Срез'?'book-trim':obj.name==='Торец страницы'?(moving?'turnEdge':'pageEdge'):target;
-  if(hasBack){mat.userData.show={value:0};mat.userData.vellum={value:0}}
+  if(hasBack){mat.userData.show={value:0};mat.userData.vellum={value:0};mat.userData.turning=moving}
   mat.onBeforeCompile=sh=>{
-   Object.assign(sh.uniforms,room,lightingFX.uniforms,{stock:mat.userData.sheetStock||stock,foil,plateMap,air,objectScale,closingAngle,layFlat,windWeight:{value:slips?obj.userData.wind:1}});
-   if(ground||receiving)sh.fragmentShader=sh.fragmentShader.replace('#include <shadowmap_pars_fragment>',softShadow);
+   Object.assign(sh.uniforms,room,lightingFX.uniforms,{stock:mat.userData.sheetStock||stock,foil,plateMap,air,objectScale,closingAngle,layFlat,flatTurn,windWeight:{value:slips?obj.userData.wind:1}});
+   if(ground||receiving)sh.fragmentShader=sh.fragmentShader.replace('#include <shadowmap_pars_fragment>',receiving?pageShadow:softShadow);
    Object.assign(sh.uniforms,{pileHeight,textureControls,stitches,stitchMap,paperTrace:trace,opacityPaper:transmission,turnPhase,floorTex:surf,lightTex:flux,surfaceTex:{value:(ground||cloth)?fibre.linen:fibre.pulp}, flax:flaxAmount,flatRef:ref,layerRise:lift,caseMode:binding,raySlope:sun,brightness:gain,outerColor:backdrop,turnLight:travel});
    if(hasBack){sh.uniforms.veil=mat.userData.vellum;sh.uniforms.reversePrint=mat.userData.back;sh.uniforms.reverseAmount=mat.userData.show}
-   sh.vertexShader='uniform vec3 objectScale;varying vec3 worldSheet;varying float paperSpan;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nworldSheet=(modelMatrix*vec4(transformed,1.)).xyz/objectScale;paperSpan=abs(position.x);');
+   sh.vertexShader='uniform vec3 objectScale;varying vec3 worldSheet;varying vec3 bookPoint;varying float paperSpan;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nworldSheet=(modelMatrix*vec4(transformed,1.)).xyz/objectScale;bookPoint=transformed;paperSpan=abs(position.x);');
    if(!moving&&(paper||slips||obj.name==='Торец страницы')){
     sh.vertexShader='uniform vec3 air;uniform float windWeight;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
@@ -206,10 +206,16 @@ export function studio(el,model,invalidate=()=>{},trim={x:1,y:1},total=125,url,p
         float wrap=1.-smoothstep(.0,1.28,worldSheet.z);
         vec3 scatter=vec3(1.,.929,.82)*(.05+.085*wrap+.49*glow);
         outgoingLight+=turnLight*diffuseColor.rgb*incoming*brightness*(.048+opacityPaper*scatter);
+        // Both sides of the lifted paper meet the same contact shadow.
+        // Horizontal distance alone would darken the whole upright leaf.
+        float toFold=length(bookPoint.xz-vec2(0.,pileHeight.x));
+        float edgeView=1.-smoothstep(0.,.34,abs(dot(nWorld,vWorld)));
+        float foldShade=exp(-mix(8.,4.,edgeView)*toFold);
+        outgoingLight*=1.-vec3(.37,.399,.43)*foldShade*flatTurn*smoothstep(0.,.85,turnLight);
       `:'',
       receiving?`
         if(turnPhase>0.){
-          vec2 occ=sheetOcclusion(worldSheet)*smoothstep(.0,.235,turnLight);
+          vec2 occ=sheetOcclusion(mix(worldSheet,bookPoint,flatTurn))*smoothstep(0.,mix(.235,.85,flatTurn),turnLight);
           outgoingLight*=1.-occ.x*vec3(.37,.399,.43)-occ.y*vec3(.218,.241,.26);
           outgoingLight+=diffuseColor.rgb*incoming*occ.y*opacityPaper*vec3(.094,.068,.05);
         }
@@ -479,18 +485,25 @@ if(foil.x>.5){
    renderer.shadowMap.needsUpdate=true;
    transmission.value=o.translucency??defaults.translucency/100;
    turnPhase.value=o.turn==null?0:1;
+   // Inserts, creases and fans can all cast additional shadows. The
+   // single-leaf solution is for a fully open, uninterrupted spread.
+   flatTurn.value=+(profile.layFlat&&o.turn!=null&&!o.open&&!o.curve&&!o.foldL&&!o.foldR&&!o.turnFold&&
+    !o.batch?.length&&!o.leftLeaf&&!o.rightLeaf&&!o.turnLeaf&&!current.design.ribbon&&!current.design.stage.float);
    if(turnPhase.value)book.sampleLeaf(trace.value);
    travel.value=o.turn==null?0:Math.sin(Math.PI*o.turn);
    for(const obj of book.group.children){
     const m=obj.material?.userData;
     if(m?.sheetStock){
+     // The single lifted leaf is the top caster. Reading its own depth
+     // on its reverse produces moving bands at grazing angles.
+     if(m.turning)obj.receiveShadow=!flatTurn.value;
      const layer=obj.material.map?.userData.leaf;
      const spec=papers[layer?.paper]||papers[current.paper];
      m.sheetStock.value.set(spec.shimmer,spec.roughness,spec.tooth);
      obj.material.color.setHex(spec.color);
      obj.material.bumpScale=.00016*spec.tooth;
     }
-    if(m?.show)m.show.value=m.back.value&&!m.vellum.value&&!obj.material.map?.userData.raw ? transmission.value*(obj.name.includes('Перелистывание')?.062+.245*travel.value:.06) : 0
+    if(m?.show)m.show.value=m.back.value&&!m.vellum.value&&!obj.material.map?.userData.raw ? transmission.value*(m.turning?.062+.245*travel.value:.06) : 0
    }
   },
   light(i,exposure){

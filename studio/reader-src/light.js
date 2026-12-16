@@ -3,7 +3,7 @@ import block from 'three/src/renderers/shaders/ShaderChunk/shadowmap_pars_fragme
 
 // Orthographic key with a finite source. Estimate the blocker distance first,
 // then integrate visibility over a disk whose radius grows with separation.
-export function areaShadow(compact){
+export function areaShadow(compact,receiving=false){
 
  const start=block.indexOf('#if defined( SHADOWMAP_TYPE_PCF )');
  const end=block.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )',start);
@@ -47,6 +47,14 @@ export function areaShadow(compact){
     disk=spin*disk;
   }
   shadow/=${taps}.;
+  ${receiving?`
+  // When the turning leaf lines up with the key its footprint can be
+  // narrower than one depth texel. Resolve the contact in paper space
+  // and retain the depth map for the rest of the scene.
+  if(flatTurn>0. && abs(bookPoint.x)<.58){
+    float contact=1.-smoothstep(.22,.58,abs(bookPoint.x));
+    shadow=mix(shadow,foldVisibility(bookPoint,shadowRadius),contact);
+  }`:''}
  `+block.slice(end);
 }
 
@@ -57,6 +65,28 @@ export const leafShadow=`
  vec2 tracePoint(int i, float y){
    vec2 b=paperTrace[i+7];
    return mix(b,y<0.?paperTrace[i]:paperTrace[i+14],min(abs(y)/1.4,1.));
+ }
+ // Project the bent sheet onto the open spread from a finite light.
+ // The sewn edge is fixed. Measure each strip's height from that edge
+ // so the tiny offset between mesh faces cannot cast a detached line.
+ float foldVisibility(vec3 p,float radius){
+   vec2 root=tracePoint(0,p.y);
+   float side=p.x<root.x?-1.:1.,d=abs(p.x-root.x);
+   vec2 cone=radius*.059*(1.+raySlope*raySlope);
+   float blocked=0.;
+   for(int i=1;i<7;i++){
+     vec2 tip=tracePoint(i,p.y);
+     float h=max(0.,tip.y-root.y);
+     float span=side*(tip.x-root.x-raySlope.x*h);
+     float blur=.002+h*cone.x;
+     float cover=smoothstep(-blur,blur,span-d);
+     // The ray can clear the head or tail of the page near its ends.
+     float z=h*d/max(.002,max(span,d));
+     float edge=.004+z*cone.y;
+     float lip=1.4-abs(p.y+raySlope.y*z);
+     blocked=max(blocked,cover*smoothstep(-edge,edge,lip));
+   }
+   return 1.-blocked;
  }
  // Integrate the changing solid angle of each strip as seen by a point
  // on the resting sheet. A distant leaf casts a softer, cooler shadow.
@@ -99,6 +129,8 @@ export function stitchOcclusion(model){
 // the shadow side. Project it onto raised surfaces as well as the table.
 export const studioLight=`
  uniform vec2 pileHeight;
+ uniform float flatTurn;
+ varying vec3 bookPoint;
  uniform float flax,layerRise,caseMode,brightness,turnLight;
  uniform vec3 flatRef,outerColor;
  uniform sampler2D floorTex,lightTex,surfaceTex,stitchMap;

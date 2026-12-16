@@ -1049,6 +1049,9 @@ function clearReplaced(){
 function map(p){return store.get(p)?.map||replacing.get(p)?.map||null}
 function sync(t=playing){
  if(!space)return;
+ // When a drag comes all the way back, the original print is already
+ // flat. Do not stack a second, independently shaded copy over it.
+ if(t?.held&&t.progress===0)t=null;
  if(t||film||endpaper&&first(page)!==first(endpaper))endpaper=0;
  const a=first(page);
  const l=t?t.left:a,r=t?t.right:a+1;
@@ -1847,7 +1850,7 @@ function endDrag(e,abort=false){
   if(!abort&&d.pending&&!paused)pullSheet(d);
   if(playing?.held){
    const a=playing;
-   if(abort||paused){playing=null;sync();return}
+   if(abort||paused||(!finish&&a.progress===0)){playing=null;sync();return}
    a.held=false;a.start=a.progress;a.finish=finish?1:0;
    a.duration=135+Math.abs(a.finish-a.progress)*(finish?465:370);
   }else if(finish)turn(d.dir);
