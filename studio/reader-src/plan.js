@@ -28,7 +28,7 @@ export function flatplan({fit,open,changed,close}){
   $('fpPlus').disabled=columns<=(individual?2:1);
  }
  function focus(p,center=true){
-  current=Math.max(1,Math.min(model.total,Math.round(p)||1));
+  current=Math.max(model.firstPage,Math.min(model.total,Math.round(p)||1));
   jump.value=current;
   for(const tile of grid.querySelectorAll('.current'))tile.classList.remove('current');
   const tile=$('leaf-'+current)?.closest('.fp-tile');
@@ -50,7 +50,7 @@ export function flatplan({fit,open,changed,close}){
  function render(center){
   observer?.disconnect();
   const run=++rev,{total,pdf,split}=model;
-  const rows=planRows(total,individual,split);
+  const rows=planRows(total,individual,split).filter(row=>row[0]>=model.firstPage);
   // Observe the persistent leaf wrapper, not the canvas that replaces its
   // placeholder. Scrolling a long book never retains all previously seen pages.
   const queue=new Set(),near=new Set(),pending=new Set(),sheets=new Map();
@@ -105,7 +105,7 @@ export function flatplan({fit,open,changed,close}){
   clearCanvases();
   grid.replaceChildren();grid.classList.toggle('leaves',individual);
   $('overview').textContent='Флэтплан';
-  $('fpCount').textContent=total+' стр.';
+  $('fpCount').textContent=(total-model.firstPage+1)+' стр.';
   for(const b of [$('fpPages'),$('fpPairs')]){
    const yes=individual===(b.id==='fpPages');
    b.classList.toggle('on',yes);b.setAttribute('aria-pressed',yes);
@@ -136,7 +136,7 @@ export function flatplan({fit,open,changed,close}){
  $('fpPairs').onclick=()=>layout(false);$('fpPages').onclick=()=>layout(true);
  $('fpMinus').onclick=()=>{scale--;size();focus(current)};
  $('fpPlus').onclick=()=>{scale++;size();focus(current)};
- $('jump').onclick=()=>open({mode:'read',page:Math.min(model.total,Math.max(1,Math.round(+jump.value)||1)),one:true});
+ $('jump').onclick=()=>open({mode:'read',page:Math.min(model.total,Math.max(model.firstPage,Math.round(+jump.value)||1)),one:true});
  jump.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('jump').click()}};
  jump.oninput=()=>{if(+jump.value>0&&+jump.value<=model.total){const value=jump.value;move(+value);jump.value=value}};
  $('closethumbs').onclick=close;
@@ -146,7 +146,7 @@ export function flatplan({fit,open,changed,close}){
   show(data,selectNumber=false){
    if(!active())returnFocus=document.activeElement;
    model=data;current=data.page;individual=data.individual;scale=0;
-   jump.max=data.total;
+   jump.min=data.firstPage;jump.max=data.total;
    scroll.hidden=false;$('hud').inert=true;$('scene').inert=true;
    render(data.center);if(selectNumber){jump.focus();jump.select()}
    else $('closethumbs').focus({preventScroll:true});

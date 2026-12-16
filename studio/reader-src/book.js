@@ -585,11 +585,13 @@ export function makeBook(model,compact=false) {
     const fl=clamp(Math.max(o.foldL,(o.leftLeaf?.crease||0)/100)),fr=clamp(Math.max(o.foldR,(o.rightLeaf?.crease||0)/100)),turning=o.turn!=null;
     styleChanged=false;
     f=nextF;bend=nextBend;angle=profile.layFlat?.47*nextOpen:profile.open+(.47-profile.open)*nextOpen;C=cos(angle);S=sin(angle);
+    const lastSide=backwards?-1:1,lastGrip=grip;
     grip=clamp(o.grip??.18);backwards=o.direction===-1;flexibility=(.36+clamp(o.flexLeaf??defaults.flexLeaf/100))*profile.flexibility*(o.turnLeaf?.weight?Math.pow((profile.weight||140)/o.turnLeaf.weight,.65):1);
     flexibility*=1.6-.012*(o.turnLeaf?.flex??50);
     const p=turning?(backwards?1-o.turn:o.turn):0;
     const last=suction;
     suction=turning?flexibility*(Math.min(1,p*17)*Math.exp(-((p-.105)**2)/.0067)+.15*Math.exp(-((p-.29)**2)/.0012)):0;
+    if(suction<.0001)suction=0;
     if(rebuild) {
       for(const {obj,side} of boards) {
         obj.rotation.y=-side*angle;
@@ -610,14 +612,17 @@ export function makeBook(model,compact=false) {
         const film=face.userData.raw;
         ink(page,film,back?.userData.raw||blankVeil(film));
       }else ink(page,face,back);
-      if(rebuild||last!==suction||fold!==was||upper!==wasUpper) shape(page,t,fold,upper,false,0);
+      const lift=page.s===(backwards?-1:1)?suction:0;
+      const wasLift=page.s===lastSide?last:0;
+      if(rebuild||lift!==wasLift||lift&&grip!==lastGrip||fold!==was||upper!==wasUpper) shape(page,t,fold,upper,false,0);
       const spec=page.geo.userData.leaf;
-      const showUnder=!!(spec&&(spec.shape!=='none'||spec.width<100||spec.height<100))||fold>0||!!(suction&&page.s===(backwards?-1:1));
+      const showUnder=!!(spec&&(spec.shape!=='none'||spec.width<100||spec.height<100))||fold>0||!!lift;
       under.source=below;
+      const underVisible=under.face.visible;
       under.face.visible=showUnder;
       if(showUnder) {
         bindMap(under.face,below);
-        if(rebuild||!was||last!==suction)shape(under,t,0,false,false,-.00315);
+        if(rebuild||!underVisible)shape(under,t,0,false,false,-.00315);
       }
     }
     fly.rim.visible=fly.face.visible=fly.verso.visible=turning;

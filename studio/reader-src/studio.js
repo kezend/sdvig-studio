@@ -352,7 +352,7 @@ if(foil.x>.5){
  el.appendChild(renderer.domElement);
  let focusPoint=new T.Vector3(),graded=false,lastView,exposureBase=1,exporting=false,restZ=0,transparent=false;
  const weak=navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4;
- let quality=weak?.75:1,elapsed=0,samples=0,changedAt=0;
+ let quality=1,elapsed=0,samples=0,changedAt=0;
  function setLight(scale=1){
   const d=current?.design,s=currentLight;
   const {x,y,z}=d?.lamps?d.key:{x:s.loc[0],y:s.loc[1],z:s.loc[2]};
@@ -397,11 +397,19 @@ if(foil.x>.5){
   model(height=297){
    return poseModel([block,closed,field?.group],current,height/(2.8*trim.y))
   },
-  adapt(delta,now){
-   if(exporting||delta<=0||delta>200||now-changedAt<1200)return;
+  adapt(delta,now,fieldActive=false){
+   if(exporting)return;
+   // The book and its moving leaf always share the native pixel grid.
+   // Only the many-sheet performance can trade resolution for frame time.
+   if(!fieldActive){
+    samples=elapsed=0;
+    if(quality!==1){quality=1;api.resize()}
+    return
+   }
+   if(delta<=0||delta>200||now-changedAt<1200)return;
    elapsed+=delta;samples++;if(samples<36)return;
    const average=elapsed/samples;
-   const next=average>34?Math.max(.5,quality-.125):average<19?Math.min(1,quality+.125):quality;
+   const next=average>34?Math.max(weak?.625:.75,quality-.125):average<19?Math.min(1,quality+.125):quality;
    if(next!==quality){quality=next;changedAt=now;api.resize();invalidate()}
    samples=elapsed=0
   },
@@ -467,7 +475,7 @@ if(foil.x>.5){
   maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),
   resize(){
    if(exporting)return;
-   renderer.setPixelRatio(quality*Math.min(devicePixelRatio||1,2,Math.sqrt(5200000/innerWidth/innerHeight)));
+   renderer.setPixelRatio(quality*Math.min(devicePixelRatio||1,2,Math.sqrt(6000000/innerWidth/innerHeight)));
    renderer.setSize(innerWidth,innerHeight,false);
    lightingFX.resize(renderer);
    camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
@@ -722,6 +730,7 @@ if(foil.x>.5){
     camera.clearViewOffset();camera.lookAt(focal)
    }
    focal=filming(camera,focal,field,{...o,target});
+   if(field&&progress>0&&progress<1&&!show.anchor&&!deskLevel)field.frontToBack(camera);
    focusPoint.copy(focal);
    camera.updateProjectionMatrix();
    floor.visible=decor.visible&&camera.position.z>floor.position.z;

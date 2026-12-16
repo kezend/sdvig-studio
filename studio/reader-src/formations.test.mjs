@@ -151,3 +151,19 @@ test('A trajectory folds back and crosses itself without reversing depth or crea
   }
  }
 });
+
+test('a palm gather reverses the current pose and leaves regular timing intact',()=>{
+ const flow=timeline();
+ flow.show('wave');
+ const partial=flow.tick(940);
+ flow.gather(false,true);
+ assert.equal(flow.tick(0).expanded,partial.expanded);
+ assert.ok(flow.tick(150).expanded<partial.expanded);
+ assert.equal(flow.tick(320).expanded,0);
+ flow.show('wave');flow.tick(2500);
+ flow.gather(false,true);
+ assert.equal(flow.tick(1150).expanded,0);
+ flow.show('wave');flow.tick(2500);flow.gather();
+ assert.ok(flow.tick(1150).expanded>0);
+ assert.equal(flow.tick(650).expanded,0)
+});

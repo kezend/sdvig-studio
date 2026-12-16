@@ -47,6 +47,9 @@ export function demoPublication(leafSettings){
  const {version,total,title,author,trim,flight}=demoInfo;
  return {
   preview:false,id:null,contents:demoContents,demo:'sdvig',versionId:version,title,author,
+  // Folio 1 is the outside of the front board. Keep the PDF folios so
+  // printed references, the table of contents and shared links still match.
+  firstPage:2,
   settings:leafSettings({view:'orbit',start:flight,paper:'silk',bindingType:'open',light:'studio',translucency:15},false,total),
   source:source(),total,split:false,trim:{...trim},sheets:Array(total).fill(false),estimated:false
  }

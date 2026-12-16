@@ -3,6 +3,7 @@
 (() => {
   'use strict';
   const root = globalThis;
+  const scriptURL=root.document?.currentScript?.src;
   const version = '0.10.14';
   const cdn = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + version;
   const weights = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
@@ -123,7 +124,8 @@
   }
   function recognizer(args={}) {
     const single=singleHand(args),status=args.status||none;
-    let pair=null,fist=null,lastPair=-Infinity,blockUntil=-Infinity,lastFist=-Infinity;
+    let pair=[],fist=null,lastPair=-Infinity,lastMove=-Infinity,lastFist=-Infinity;
+    let lastDirection=null;
     let latched=false;
     function pushFrame(sets,t,aspect=4/3){
       const hands=sets.map(m=>handSignature(m,aspect)).filter(Boolean);
@@ -135,21 +137,30 @@
         const [a,b]=hands;
         const gap=Math.abs(a.x-b.x);
         const flat=Math.abs(a.y-b.y)<.29;
-        if(!a.open || !b.open || !flat || t-lastPair>240 || t<=lastPair)pair=null;
         lastPair=t;
-        if(!a.open || !b.open || !flat || t<blockUntil)return 'pair';
-        if(!pair)pair=[];
+        // A finger or even one hand is often hidden briefly as palms meet.
+        // Keep the last good samples, never count a partial hand as motion.
+        if(!a.open || !b.open || !flat)return 'pair';
+        const last=pair[pair.length-1];
+        if(last&&(t-last.t>250||t<=last.t)){pair=[];lastDirection=null}
         pair.push({gap,t});
         // A user can hold the palms still for several seconds before
         // gathering. Keep a rolling window rather than expiring mid-gesture.
-        while(pair.length&&t-pair[0].t>1250)pair.shift();
+        while(t-pair[0].t>1100)pair.shift();
         // Use the distance, never handedness. MediaPipe can swap detections
         // when the palms approach one another or overlap for a frame.
-        const change=gap-pair[0].gap;
-        const outward=change>.20 && gap>.44, inward=change<-.20 && gap<.37;
-        if((outward||inward) && t-pair[0].t>=100 && pair.length>=3){
+        // Measure from the most recent movement's extremes, including the
+        // turnaround. A fixed lockout used to swallow the return gesture.
+        let lo=gap,hi=gap;
+        for(const sample of pair){
+          if(t-sample.t<80)break;
+          lo=Math.min(lo,sample.gap);hi=Math.max(hi,sample.gap)
+        }
+        const outward=gap-lo>.20&&gap>.44;
+        const inward=(hi-gap>.17&&gap<.425)||(hi-gap>.24&&gap<.51);
+        if(pair.length>=3&&t-lastMove>=145&&(outward||inward)&&(lastDirection!==outward||t-lastMove>1100)){
           if(single.paused)single.resume();
-          pair=null;blockUntil=t+600;
+          pair=[{gap,t}];lastMove=t;lastDirection=outward;
           args.spread(outward);
           status(outward?'Разлёт':'Сборка','tracking');
           return outward?'spread':'gather'
@@ -158,7 +169,7 @@
         return 'pair'
       }
       // Suppress a false swipe/pause as one hand exits before the other.
-      if(t-lastPair<300 || t<blockUntil)return 'cooldown';
+      if(t-lastPair<300)return 'cooldown';
       if(args.finish && hands.length===1 && hands[0].fist){
         const q=hands[0];
         single.reset();
@@ -223,6 +234,72 @@
       return engine
     }finally{urls.forEach(value=>URL.revokeObjectURL(value))}
   }
+  // The normal web build can run the synchronous CPU detector away from
+  // the WebGL renderer. The same file also works inline in offline exports.
+  if(typeof WorkerGlobalScope!=='undefined' && root instanceof WorkerGlobalScope && root.name==='sdvig-hands'){
+    let engine;
+    root.onmessage=async({data})=>{
+      try{
+        if(data.init){
+          engine=await modelLoader(new AbortController().signal,none);
+          root.postMessage({ready:true})
+        }else{
+          const {landmarks}=engine.detectForVideo(data.image,data.time);
+          root.postMessage({landmarks:landmarks||[]})
+        }
+      }catch{root.postMessage({failed:true})}
+      finally{data.image?.close()}
+    };
+    return
+  }
+  async function loadTracker(signal,report){
+    if(!scriptURL||root.SdvigHandAssets||!root.Worker||!root.OffscreenCanvas||!root.createImageBitmap)
+      return modelLoader(signal,report);
+    let worker,waiting;
+    function terminateWorker(){
+      signal.removeEventListener('abort',terminateWorker);
+      worker?.terminate();worker=null;
+      waiting?.reject(Error('tracker stopped'));waiting=null
+    }
+    function request(data,transfer=[]){
+      return new Promise((resolve,reject)=>{
+        if(!worker)throw Error('tracker unavailable');
+        waiting={resolve,reject};
+        worker.postMessage(data,transfer)
+      })
+    }
+    try{
+      worker=new root.Worker(scriptURL,{name:'sdvig-hands'});
+      signal.addEventListener('abort',terminateWorker,{once:true});
+      worker.onerror=worker.onmessageerror=terminateWorker;
+      worker.onmessage=({data})=>{
+        if(data.failed){terminateWorker();return}
+        waiting?.resolve(data);waiting=null
+      };
+      report('Подготавливаю распознавание','loading');
+      await request({init:true});
+      let fallback;
+      return {close(){terminateWorker();fallback?.close()},async detectForVideo(video,time){
+        if(fallback)return fallback.detectForVideo(video,time);
+        // Some browsers expose OffscreenCanvas but cannot transfer video
+        // frames to it. Retain the original detector on those browsers.
+        let image;
+        try{
+          image=await root.createImageBitmap(video);
+          return await request({image,time},[image])
+        }catch(e){
+          image?.close();terminateWorker();
+          if(signal.aborted)throw e;
+          fallback=await modelLoader(signal,none);
+          return fallback.detectForVideo(video,time)
+        }
+      }}
+    }catch(e){
+      terminateWorker();
+      if(signal.aborted)throw e;
+      return modelLoader(signal,report)
+    }
+  }
   function paint(c,video,sets,frozen){
     if(!c)return;
     const w=video.videoWidth||640,h=video.videoHeight||480;
@@ -283,7 +360,7 @@
         report('Загружаю MediaPipe','loading');
         const timeout=setTimeout(()=>{if(current())error('MediaPipe не загрузился. Проверь интернет и повтори.')},45000);
         let detector;
-        try{detector=await modelLoader(signal,(...a)=>{if(current())report(...a)})}finally{clearTimeout(timeout)}
+        try{detector=await loadTracker(signal,(...a)=>{if(current())report(...a)})}finally{clearTimeout(timeout)}
         if(!current()){detector?.close();return false}
         model=detector;
         phase='camera';
@@ -300,12 +377,15 @@
         rec=recognizer({...args,status:report});
         let stamp=-1,lastVideo=-1;
         report('Покажи руку','ready');
-        const tick=t=>{
+        // Request the next fresh frame only after this one is consumed.
+        // Queuing every camera frame would replay old gestures under load.
+        const tick=async t=>{
           if(!current())return;
           if(video.readyState>=2 && video.currentTime!==lastVideo && t-stamp>=45 && !root.document?.hidden){
             lastVideo=video.currentTime;stamp=t;
             try{
-              const result=model.detectForVideo(video,t);
+              const result=await model.detectForVideo(video,t);
+              if(!current())return;
               const sets=result.landmarks||[];
               const aspect=video.videoWidth/(video.videoHeight||1);
               const handled=args.landmarks?.(sets,t,aspect);

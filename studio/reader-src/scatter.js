@@ -121,7 +121,9 @@ const fragmentShader=`
    // A through cut belongs to this physical sheet. Even when the
    // reverse shows the other half of a spread the hole stays in place.
    vec4 recto=texture2D(ink,back?rev:uv,1.55*defocus);
-   if(recto.a<.46)discard;
+   #ifdef DIE_CUT
+    if(recto.a<.46)discard;
+   #endif
    vec3 front=recto.rgb;
    vec3 behind=mix(vec3(.985),texture2D(verso,back?uv:rev,1.55*defocus).rgb,hasBack);
    vec3 printRGB=back?behind:front;
@@ -286,6 +288,12 @@ export function scatter(rows,images,{trim={x:1,y:1},uniforms={},fibres=null,reve
    ink.image=dieCut(base,leaf,left,stencil);
    ink.needsUpdate=true;
    prev.leaf=leaf;prev.stencil=stencil;prev.cut=!!leaf&&leaf.shape!=='none';
+   // Opaque sheets can use early depth rejection while the stack closes.
+   if(!!sheet.material.defines.DIE_CUT!==prev.cut){
+    if(prev.cut)sheet.material.defines.DIE_CUT=1;
+    else delete sheet.material.defines.DIE_CUT;
+    sheet.material.needsUpdate=true
+   }
    const m=sheet.material.uniforms;
    if(uniforms.paperTint)m.paperTint=leaf?.paper?{value:new T.Color(papers[leaf.paper].color)}:uniforms.paperTint;
    // Refresh the shader's uniform reference if a special stock is removed.
@@ -477,9 +485,10 @@ export function scatter(rows,images,{trim={x:1,y:1},uniforms={},fibres=null,reve
    const breeze=hover&&!desk.close?Math.exp(-((hover.x+(held?.x||0)*cell.scale-offsetX)**2+
      (hover.y+(held?.y||0)*cell.scale-offsetY)**2)/(cell.scale**2*9)):0;
    const back=reverse[idx],shadow=shadows[i];
-   m.ink.value=((selected||close)&&frame.hd?.(idx))||prints[i];
-   m.otherHalf.value=((selected||close)&&wing&&frame.hd?.(idx-wing))||prints[i-wing];
-   m.verso.value=((selected||close)&&back&&frame.hd?.(back))||prints[back-1]||prints[i];
+   const detail=selected||close||expanded<.68&&(idx===page||idx===page+1);
+   m.ink.value=(detail&&frame.hd?.(idx))||prints[i];
+   m.otherHalf.value=(detail&&wing&&frame.hd?.(idx-wing))||prints[i-wing];
+   m.verso.value=(detail&&back&&frame.hd?.(back))||prints[back-1]||prints[i];
    m.focal.value=onTable.value*close;
    m.defocus.value=d*pull*raised*(1-close)*ease((expanded-.58)/.42);
    m.picked.value=frame.pointed===leader?1:selected&&frame.t==null?onTable.value*(1-close)*ease((expanded-.7)/.3):0;
@@ -887,6 +896,16 @@ export function scatter(rows,images,{trim={x:1,y:1},uniforms={},fibres=null,reve
   thread.update(+sewn*radius*(1-resting)*ease((expanded-.8)/.18)*(1-d)*laced,threadSpines?units:0)
   return proof
  }
+ // Each print has its own material, so the default material sort draws
+ // hidden layers in page order. Draw the nearest opaque layers first.
+ const sight=new V();
+ function frontToBack(camera){
+  camera.getWorldDirection(sight).applyQuaternion(tmp.copy(group.quaternion).invert());
+  for(const sheet of sheets){
+   if(sheet.visible&&!sheet.material.transparent&&!sheet.renderOrder)
+    sheet.renderOrder=sight.dot(sheet.position)
+  }
+ }
  const picker=printPicker(geo,sheets,prints);
  function pick(ray){
   if(!grid)return null;
@@ -932,5 +951,5 @@ export function scatter(rows,images,{trim={x:1,y:1},uniforms={},fibres=null,reve
    return {page,x:(projected.x+1)*.5,y:(1-projected.y)*.5,p}
   }).filter(Boolean)
  }
- return {group,update,pick,locate,anchors,finish,dispose,prints:rows.map(row=>row.map(n=>sheets[n-1]))}
+ return {group,update,pick,locate,anchors,finish,dispose,frontToBack,prints:rows.map(row=>row.map(n=>sheets[n-1]))}
 }

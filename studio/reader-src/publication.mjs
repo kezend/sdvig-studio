@@ -159,7 +159,7 @@ export async function publication(query){
  if(typeof document!=='undefined'&&document.documentElement?.dataset?.edition==='sdvig'){
   const book=demoPublication(leafSettings);
   book.standalone=true;
-  book.settings.view='case';book.settings.start=1;
+  book.settings.view='case';book.settings.start=book.firstPage;
   return book
  }
  const preview=query.get('preview'),id=query.get('id');

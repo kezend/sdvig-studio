@@ -111,7 +111,13 @@ export function atmosphere(){
  }
  return {
   uniforms:{rig,beam,bufferSize,palmMask,handAmount,seamLight},resize,
-  hands(sets){live=sets;draw(sets);handAmount.value=sets.length?1:0},
+  hands(sets){
+   if(!live.length&&!sets.length)return false;
+   live=sets;
+   if(live.length)draw(live);
+   handAmount.value=live.length?1:0;
+   return true
+  },
   light(i){
    target.set(+(i===4),+(i===5),+(i===6),+(i===7));
    if(!started){rig.value.copy(target);started=true}

@@ -8,3 +8,10 @@ await build({
   nodePaths: ['../reader/node_modules'],
   outfile: 'public/reader/viewer/space.js'
 });
+await build({
+  entryPoints: ['reader-src/hands.js'],
+  minify: true,
+  format: 'iife',
+  target: 'es2020',
+  outfile: 'public/reader/viewer/hands.js'
+});

@@ -27,7 +27,7 @@ export function releaseLens(zoom,progress){
 }
 export function timeline(reduced=false){
  let age=0,previousAge=0,target='wave',clock=0,travel=0,expanded=0,closing=0,goal='book',moving=!reduced;
- let mix=1,weights=formations.map(name=>Number(name===target)),from=weights,frozen=false;
+ let mix=1,weights=formations.map(name=>Number(name===target)),from=weights,frozen=false,returnTime=1760;
  return {
   get target(){return target},
   get goal(){return goal},
@@ -65,8 +65,9 @@ export function timeline(reduced=false){
    if(target==='wave')clock=time;
    if(target==='tunnel')travel=time
   },
-  gather(close=false){
+  gather(close=false,gesture=false){
    frozen=false;
+   returnTime=gesture?1150:1760;
    goal=close?'closed':'book';
    if(reduced){expanded=0;closing=close?1:0}
   },
@@ -77,7 +78,7 @@ export function timeline(reduced=false){
   tick(ms){
    if(frozen)ms=0;
    if(goal!=='closed'&&closing>0)closing=clamp01(closing-ms/1380);
-   else if(goal!=='out'&&expanded>0)expanded=clamp01(expanded-ms/1760);
+   else if(goal!=='out'&&expanded>0)expanded=clamp01(expanded-ms/returnTime);
    else if(goal==='closed')closing=clamp01(closing+ms/closeTime);
    else if(goal==='out')expanded=clamp01(expanded+ms/duration);
    if(mix<1){

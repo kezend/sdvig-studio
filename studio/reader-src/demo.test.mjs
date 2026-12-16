@@ -39,6 +39,7 @@ test('public demo preserves the cover, 63 spreads and the 5:7 trim of the main P
  const demo=await publication(new URLSearchParams('demo=sdvig'));
  assert.equal(demo.id,null);assert.equal(demo.preview,false);
  assert.equal(demo.total,127);assert.equal(demo.source.count,127);
+ assert.equal(demo.firstPage,2);
  assert.equal(demo.title,demoInfo.title);assert.equal(demo.author,'Марина Устиновская');
  assert.equal(demo.versionId,'c4e4b05e3f84');
  assert.deepEqual(await demo.source.size(0),{width:1600,height:2240});
