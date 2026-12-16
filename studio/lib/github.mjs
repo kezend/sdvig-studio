@@ -2,6 +2,7 @@
 // sessions, PDF storage and access rules. The Pages site sends a File on
 // request, and never receives a credential, book list or private book id.
 export const pagesBase='https://kezend.github.io/sdvig-studio/';
+export const bookBase='https://kezend.github.io/sdvig-book-3d/';
 export const libraryBase='https://sdvig-studio.kezend.chatgpt.site/';
 export const githubOrigin=new URL(pagesBase).origin;
 export const libraryOrigin=new URL(libraryBase).origin;
@@ -30,7 +31,8 @@ export function readerTarget(fragment){
  const [id,page,...extra]=fragment.slice(1).split('/');
  if(!fragment.startsWith('#')||extra.length||(!isID(id)&&id!=='sdvig'))return null;
  if(page!==undefined&&(!/^[1-9]\d{0,2}$/.test(page)||Number(page)>600))return null;
- return libraryBase+'reader/index.html?'+(id==='sdvig'?'demo=sdvig':'id='+id)+(page?'#studio/'+page:'')
+ const base=id==='sdvig'?bookBase:libraryBase+'reader/index.html?id='+id;
+ return base+(page?'#studio/'+page:'')
 }
 export function matches(event,source,origin,ticket,type){
  return !!source&&event.source===source&&event.origin===origin&&isID(ticket)&&

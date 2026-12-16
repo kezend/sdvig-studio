@@ -1,4 +1,4 @@
-import {readerTarget,libraryOrigin} from '../lib/github.mjs';
+import {bookBase,readerTarget,libraryOrigin} from '../lib/github.mjs';
 
 // Only public editions are supported here. Preview and private library links
 // cannot be forwarded. Never accept an arbitrary destination from the fragment.
@@ -21,6 +21,8 @@ function open(){
   direct.hidden=true;
   return
  }
+ // Older links to the main edition now stay on GitHub, including the spread.
+ if(url.startsWith(bookBase)){location.replace(url);return}
  title.textContent='Открываем книгу…';
  direct.href=url;direct.hidden=false;
  frame.onload=()=>{

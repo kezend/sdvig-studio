@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {githubLink,githubOrigin,isID,libraryBase,libraryOrigin,lifetime,matches,pagesBase,pickup,readerTarget} from './github.mjs';
+import {bookBase,githubLink,githubOrigin,isID,libraryBase,libraryOrigin,lifetime,matches,pagesBase,pickup,readerTarget} from './github.mjs';
 
 test('Pages reader preserves only the publication and an optional first spread',()=>{
  const id=randomUUID();
@@ -12,7 +12,7 @@ test('Pages reader preserves only the publication and an optional first spread',
   assert.equal(url.href.split('#')[0],pagesBase+'read/');
   assert.equal(readerTarget(url.hash),libraryBase+'reader/index.html?id='+id+(n?'#studio/'+n:''))
  }
- assert.equal(readerTarget('#sdvig/116'),libraryBase+'reader/index.html?demo=sdvig#studio/116');
+ assert.equal(readerTarget('#sdvig/116'),bookBase+'#studio/116');
  assert.equal(githubLink(id,601),githubLink(id));
  assert.throws(()=>githubLink('unsupported'))
 });

@@ -197,8 +197,8 @@ export function makeBook(model,compact=false) {
       const p=g.attributes.position;
       for(let i=0;i<=n;i++){
         const t=i/n;
-        const x=.084*(1-t)+(.119*C+.004*S)*t;
-        const z=.046*(1-t)+(base+.119*S-.004*C)*t+.003*sin(t*PI);
+        const x=profile.layFlat?.004*(1-t)+(.017*C+.004*S)*t:.084*(1-t)+(.119*C+.004*S)*t;
+        const z=.046*(1-t)+(base+boardRise(s)+.119*S-.004*C)*t+.003*sin(t*PI);
         p.setXYZ(i,s*x,1.398,z);p.setXYZ(i+n+1,s*x,-1.398,z)
       }
       p.needsUpdate=true;g.computeVertexNormals();g.boundingSphere=null
@@ -385,9 +385,46 @@ export function makeBook(model,compact=false) {
     return curl*amount
   }
   let profile={pile:1,ridge:1,flexibility:1,open:0},styleChanged=false;
-  function setProfile(next){profile=next;styleChanged=true}
+  // Open sewn signatures: the two printed faces meet at a shared plane.
+  // Let the boards follow the piles below it, never bend the artwork down
+  // to a fixed common board height. Keep a thin sheet at either end.
+  const plane=()=>base+Math.max(.074,pulp*profile.pile)+.004;
+  function boardRise(side){
+    if(!profile.layFlat)return 0;
+    const pages=side<0?f:1-f;
+    return plane()-base-max(.004,pulp*pages*profile.pile)
+  }
+  function setProfile(next){
+    if(!!next.layFlat!==!!profile.layFlat){
+      for(const sheet of [left,right,underL,underR,fly,...follows]){
+        const color=sheet.geo.attributes.color;
+        for(let i=0;i<=N;i++){
+          const u=i/N;
+          const shade=1-.018*Math.pow(u,15)-(next.layFlat?0:.32*exp(-60*u)+.045*exp(-15*u));
+          for(let k=i;k<K;k+=N+1)color.setXYZ(k,shade,shade,shade)
+        }
+        color.needsUpdate=true
+      }
+    }
+    profile=next;styleChanged=true
+  }
   function heights() {
     const last=N+1;
+    if(profile.layFlat){
+      const z=plane();
+      for(let i=0;i<=N;i++){
+        const u=i/N, x=blockWidth*u;
+        // The optional curvature control raises the paper from the same
+        // hinge. Zero is an exact plane even for the first and last pair.
+        const arc=bend*.12*sin(PI*u);
+        for(let k=i;k<K;k+=last){
+          xL[k]=xR[k]=x;
+          zL[k]=zR[k]=z+arc;
+          airL[k]=airR[k]=0
+        }
+      }
+      return
+    }
     for(let i=0;i<=N;i++) {
       const u=i/N;
       const d=(f-split)*pulp*(1-exp(-10*u))*profile.pile;
@@ -410,6 +447,7 @@ export function makeBook(model,compact=false) {
   function edgeShape({g,s}) {
     const p=g.attributes.position.array,z=s<0?zL:zR,air=s<0?airL:airR;
     const stack=s<0?f:1-f, count=3*max(1,Math.round(stack*63));
+    const floor=base+boardRise(s);
     g.setDrawRange(0,6*(blockRow-1)*count);
     for(let j=0;j<=count;j++){
       const leaf=Math.floor(j/3),step=j%3;
@@ -418,7 +456,7 @@ export function makeBook(model,compact=false) {
       const loosen=(1-t)*(.004+.008*stack);
       const section=.0015*sin(leaf*.77)+.00064*cos(leaf*2.71)+.00125*sin(t*11)+.00029*(leaf%8-3.5);
       const bevel=j===count?0:(step===0?-.00049:.00024);
-      const ox=.116*(1-t),grain=section*(1-t*t*t*t);
+      const ox=(profile.layFlat?.014:.116)*(1-t),grain=section*(1-t*t*t*t);
       for(let i=0;i<blockRow;i++){
         const k=blockPath[i],idx=3*(j*blockRow+i),x=(s>0?xR:xL)[k],y=R.p[k*3+1];
         const u=(k%(N+1))/N;
@@ -426,8 +464,8 @@ export function makeBook(model,compact=false) {
         const dx=ox*exp(-8*u)+u*(loosen+grain+bevel+spread);
         p[idx]=s*(x+dx)*C;
         p[idx+1]=y*(1+spread*.33+.58*bevel+.0005*(1-t)+.53*grain+.00046*sin(leaf*1.2+3*x)*(1-t));
-        const loose=min(.55*(z[k]-base),.004*(1-exp(-4*x))+.014*u**4);
-        p[idx+2]=base+S*(x+dx)+t*(z[k]-base-air[k]-.0036*min(1,air[k]*1000))+(t**5-t)*loose;
+        const loose=min(.55*(z[k]-floor),.004*(1-exp(-4*x))+.014*u**4);
+        p[idx+2]=floor+S*(x+dx)+t*(z[k]-floor-air[k]-.0036*min(1,air[k]*1000))+(t**5-t)*loose;
         if(profile.corner){
           const radius=profile.corner*.0032,ex=blockWidth*(1-u),ey=1.4-Math.abs(y);
           const ratio=cornerScale(ex,ey,radius);
@@ -546,7 +584,7 @@ export function makeBook(model,compact=false) {
     const rebuild=leafChanged||styleChanged||f!==nextF||prev.open!==nextOpen||bend!==nextBend;
     const fl=clamp(Math.max(o.foldL,(o.leftLeaf?.crease||0)/100)),fr=clamp(Math.max(o.foldR,(o.rightLeaf?.crease||0)/100)),turning=o.turn!=null;
     styleChanged=false;
-    f=nextF;bend=nextBend;angle=profile.open+(.47-profile.open)*nextOpen;C=cos(angle);S=sin(angle);
+    f=nextF;bend=nextBend;angle=profile.layFlat?.47*nextOpen:profile.open+(.47-profile.open)*nextOpen;C=cos(angle);S=sin(angle);
     grip=clamp(o.grip??.18);backwards=o.direction===-1;flexibility=(.36+clamp(o.flexLeaf??defaults.flexLeaf/100))*profile.flexibility*(o.turnLeaf?.weight?Math.pow((profile.weight||140)/o.turnLeaf.weight,.65):1);
     flexibility*=1.6-.012*(o.turnLeaf?.flex??50);
     const p=turning?(backwards?1-o.turn:o.turn):0;
@@ -555,7 +593,10 @@ export function makeBook(model,compact=false) {
     if(rebuild) {
       for(const {obj,side} of boards) {
         obj.rotation.y=-side*angle;
-        obj.position.set(side*base*S,0,base*(1-C));
+        // The authored boards have an extra .111 inset for a curved
+        // spine. Slide them under the print when the signatures lie flat.
+        const inset=profile.layFlat?.102:0;
+        obj.position.set(side*(base*S-inset*C),0,base*(1-C)+boardRise(side)-inset*S);
       }
       hinges.forEach(h=>h());heights(); edges.forEach(edgeShape);slips.forEach(floatSheet);
     }

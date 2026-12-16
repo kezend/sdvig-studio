@@ -154,6 +154,14 @@ function unlock(id,read){
  })
 }
 export async function publication(query){
+ // The dedicated GitHub edition reads only the packaged, versioned WebPs.
+ // Query parameters must never turn this page into a cloud preview.
+ if(typeof document!=='undefined'&&document.documentElement?.dataset?.edition==='sdvig'){
+  const book=demoPublication(leafSettings);
+  book.standalone=true;
+  book.settings.view='case';book.settings.start=1;
+  return book
+ }
  const preview=query.get('preview'),id=query.get('id');
  if(!preview&&!id&&query.get('demo')==='sdvig')return demoPublication(leafSettings);
  if(!preview&&!id)throw new PublicationError('Ссылка на книгу неполная.');

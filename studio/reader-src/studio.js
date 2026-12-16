@@ -61,7 +61,7 @@ export function studio(el,model,invalidate=()=>{},trim={x:1,y:1},total=125,url,p
  key.shadow.bias=-.000043;key.shadow.normalBias=.00175;
  const softShadow=areaShadow(innerWidth<760);
  const stitches={value:0},stitchMap={value:stitchOcclusion(model)},trace={value:Array.from({length:21},()=>new T.Vector2())};
- const pileHeight={value:new T.Vector2(.14,.14)},closingAngle={value:0};
+ const pileHeight={value:new T.Vector2(.14,.14)},closingAngle={value:0},layFlat={value:0};
  const transmission={value:defaults.translucency/100},turnPhase={value:0};
  renderer.shadowMap.autoUpdate=false;
  renderer.shadowMap.needsUpdate=true;
@@ -161,7 +161,7 @@ export function studio(el,model,invalidate=()=>{},trim={x:1,y:1},total=125,url,p
   mat.customProgramCacheKey=()=>obj.name==='Срез'?'book-trim':obj.name==='Торец страницы'?(moving?'turnEdge':'pageEdge'):target;
   if(hasBack){mat.userData.show={value:0};mat.userData.vellum={value:0}}
   mat.onBeforeCompile=sh=>{
-   Object.assign(sh.uniforms,room,lightingFX.uniforms,{stock:mat.userData.sheetStock||stock,foil,plateMap,air,objectScale,closingAngle,windWeight:{value:slips?obj.userData.wind:1}});
+   Object.assign(sh.uniforms,room,lightingFX.uniforms,{stock:mat.userData.sheetStock||stock,foil,plateMap,air,objectScale,closingAngle,layFlat,windWeight:{value:slips?obj.userData.wind:1}});
    if(ground||receiving)sh.fragmentShader=sh.fragmentShader.replace('#include <shadowmap_pars_fragment>',softShadow);
    Object.assign(sh.uniforms,{pileHeight,textureControls,stitches,stitchMap,paperTrace:trace,opacityPaper:transmission,turnPhase,floorTex:surf,lightTex:flux,surfaceTex:{value:(ground||cloth)?fibre.linen:fibre.pulp}, flax:flaxAmount,flatRef:ref,layerRise:lift,caseMode:binding,raySlope:sun,brightness:gain,outerColor:backdrop,turnLight:travel});
    if(hasBack){sh.uniforms.veil=mat.userData.vellum;sh.uniforms.reversePrint=mat.userData.back;sh.uniforms.reverseAmount=mat.userData.show}
@@ -176,7 +176,7 @@ export function studio(el,model,invalidate=()=>{},trim={x:1,y:1},total=125,url,p
     `)
    }
    sh.fragmentShader=[
-    'uniform vec3 textureControls;uniform float stitches;uniform vec4 foil;uniform sampler2D plateMap;',studioLight,maskShader,stageShader,paper?satin:'',
+    'uniform float layFlat;uniform vec3 textureControls;uniform float stitches;uniform vec4 foil;uniform sampler2D plateMap;',studioLight,maskShader,stageShader,paper?satin:'',
     receiving?leafShadow:'',
     hasBack?'uniform sampler2D reversePrint; uniform float reverseAmount;uniform float veil;':''
    ].join('\n')+'\n'+sh.fragmentShader;
@@ -423,6 +423,8 @@ if(foil.x>.5){
    foil.value.set(['plain','gold','silver','copper','relief','stamp','varnish'].indexOf(d.finish),d.strength/100,d.wear/100,0);
    closed.scale.z=trim.x*profile.depth;
    closed.position.z=restZ=trim.x*(design==='wire'||design==='coil'?.046:design==='japanese'?.012:0);
+   profile.layFlat=design==='open';
+   layFlat.value=profile.layFlat?1:0;
    book.setProfile(profile);
    dress(settings,profile.depth);renderer.shadowMap.needsUpdate=true;
    stock.value.set(paper.shimmer,paper.roughness,paper.tooth);

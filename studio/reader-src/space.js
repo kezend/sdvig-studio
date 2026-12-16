@@ -1443,7 +1443,7 @@ for(const id of ['open','curve','flexLeaf','translucency','exposure','fold','int
  }
 }
 on('unfold',()=>{relax=null;dogears.delete(folio(first(page)));dogears.delete(folio(first(page)+1));reflectCorner();sync()});
-on('reset',()=>{for(const [id,value] of Object.entries(defaults))range(id,value);shade(initialView(edition.settings).look);sync()});
+on('reset',()=>{for(const [id,value] of Object.entries(defaults))range(id,id==='curve'&&edition.settings.bindingType==='open'?0:value);shade(initialView(edition.settings).look);sync()});
 on('zoom',()=>{resetCamera()});on('plus',()=>zoomTo(zoom*1.24));on('minus',()=>zoomTo(zoom/1.24));
 on('prev',()=>turn(-1));on('next',()=>turn(1));on('play',()=>{if(paused)hands.resume();auto(!autoplay);if(autoplay&&!valid(next(1)))go(1,false)});
 function clean(){document.body.classList.toggle('clean');dirty=true}
@@ -1511,7 +1511,7 @@ const plan=flatplan({fit,close:closeGallery,changed:()=>recordRoute(true),open:s
 on('gallerybtn',()=>overview());on('number',()=>overview(true));
 async function share(){
  if(edition.preview)return;
- const address=new URL(location.href);address.search='';if(edition.demo)address.searchParams.set('demo',edition.demo);else address.searchParams.set('id',edition.id);
+ const address=new URL(location.href);address.search='';if(edition.demo){if(!edition.standalone)address.searchParams.set('demo',edition.demo)}else address.searchParams.set('id',edition.id);
  if(!usesThread(edition.settings))address.searchParams.set('thread','0');
  address.hash=urlFor(state());
  try{
@@ -2258,6 +2258,7 @@ function setupSewing(){
 async function init(){
  try{
   edition=await publication(new URLSearchParams(location.search));
+  if(edition.settings.bindingType==='open')range('curve',0);
   ({total,source,split}=edition);setupSewing();
   document.body.classList.toggle('editing',!!edition.preview);
   const chrome=!edition.preview&&playerOptions(new URLSearchParams(location.search));

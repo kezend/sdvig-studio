@@ -5,7 +5,7 @@ import { BookOpen, LibraryBig, Menu, X } from "lucide-react";
 import { demoInfo } from "@/lib/main-edition.mjs";
 import s from "./Site.module.css";
 
-import { libraryBase } from "@/lib/github.mjs";
+import { bookBase, libraryBase } from "@/lib/github.mjs";
 
 // Only the static Pages bundle sets this flag. The standard app uses root paths.
 declare const __SDVIG_PAGES__: boolean;
@@ -13,7 +13,7 @@ export const pages = typeof __SDVIG_PAGES__ !== "undefined" && __SDVIG_PAGES__;
 export const catalog = pages ? libraryBase+"catalog" : "/catalog";
 export const library = pages ? libraryBase+"github" : "/";
 export const assets = pages ? "./studio/public" : "";
-export const demo = assets + "/reader/index.html?demo=sdvig";
+export const demo = pages ? bookBase : "/reader/index.html?demo=sdvig";
 export { demoInfo };
 export const demoTitle = demoInfo.title;
 export const demoSpread = demo + "#studio/" + demoInfo.spread;
