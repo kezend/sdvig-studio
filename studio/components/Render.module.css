@@ -1,0 +1,29 @@
+.frames{display:grid;grid-template-columns:1.55fr .68fr 1fr;gap:6px;align-items:stretch}
+.frames button,.hero{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0;background:var(--ui-well);padding:5px;border-radius:10px;font-size:12px;margin:3px 0}
+.frames button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--hot)}
+.frames img,.hero img{display:block;width:100%;height:auto;object-fit:contain;max-height:48vh;border-radius:6px}
+.frames img{margin-block:auto}
+.frames span{display:inline-flex;gap:5px;align-items:center;padding:3px}
+.hero{width:100%;margin-top:7px;cursor:zoom-out}
+.summary,.findings{font-size:14px;line-height:1.4;font-variant-numeric:tabular-nums}
+.summary{padding:10px 12px;border-radius:12px;background:var(--ui-well);margin:10px 0}
+.findings,.list{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-height:310px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.findings button{display:grid;gap:4px;padding:12px;background:var(--ui-well);text-align:left;justify-content:stretch;white-space:normal;line-height:1.3}
+.findings button:hover{background:var(--ui-line)}
+.findings button:disabled{opacity:1}
+.findings strong{font-weight:500;display:flex;align-items:center;justify-content:space-between}
+.findings span{color:var(--muted);font-size:13px}
+.queue{border-top:1px solid var(--ui-line);margin-top:14px}
+.progress{background:var(--ui-line);height:5px;border-radius:8px;overflow:hidden}
+.progress span{display:block;height:100%;background:var(--hot);transition:width .12s}
+.status,.label{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px;font-variant-numeric:tabular-nums}
+.status{margin:4px 0}
+.status small,.row small{color:var(--muted);font-size:13px;line-height:1.45}
+.row{border:1px solid var(--ui-line);padding:8px 10px 10px 12px;border-radius:14px}
+.row a{font-size:14px;white-space:normal;text-align:center;margin:5px 0}
+.status button,.label button,.report{flex-shrink:0;min-height:32px;padding:5px 8px;font-size:13px;background:var(--ui-well)}
+.status button:hover,.label button:hover,.report:hover{background:var(--ui-line)}
+.label{font-weight:500;line-height:1.35}
+.label span{margin-right:auto;overflow-wrap:anywhere}
+.report{margin:5px 0;width:100%;white-space:normal;justify-content:flex-start}
+@media (prefers-reduced-motion:reduce){.progress span{transition:none}}

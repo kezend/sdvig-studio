@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState} from 'react';
 import {Activity,BookOpen,Database,Download,RefreshCw,ShieldCheck} from 'lucide-react';
+import {maxPDF,maxSheets,MiB} from '@/lib/upload-plan.mjs';
 import type {CatalogItem,OperationsData} from '@/lib/operations';
 import css from './Operations.module.css';
 
@@ -51,7 +52,7 @@ function Health({data}:{data:OperationsData}){
       <div className={css.line} key={k}><span>{k}</span><b>{fmt(v)}</b></div>)}
     </section>
     <section className={css.card}><h2>Ограничения</h2>
-     <p>До 12 новых загрузок за 15 минут на аккаунт. До 80 МБ и 300 листов в одном PDF. На оригиналы каждого аккаунта выделен 1 ГБ.</p>
+     <p>До 12 новых загрузок за 15 минут на аккаунт. До {maxPDF/MiB} МБ и {maxSheets} листов в одном PDF. На оригиналы каждого аккаунта выделен 1 ГБ.</p>
      <p>До 16 проверок пароля с одного IP за 15 минут. Для одной книги действует лимит в 10 попыток за 10 минут.</p>
     </section>
    </div>

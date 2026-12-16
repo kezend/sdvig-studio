@@ -1,5 +1,10 @@
+import {poseModel} from './model.js';
+import {filming,appearance,gradeMaterial} from './filming.js';
+import {boardCorners} from './rounding.js';
+import {stageShader,stageUniforms,scenography,edgeFinish,floorFinish} from './scenography.js';
 import {lensPass} from './optics.js';
 import * as T from 'three';
+import {freezeFlight} from './forces.mjs';
 import {basis,keyframe,rigZoom} from '../lib/camera.mjs';
 import {areaShadow,leafShadow,stitchOcclusion,studioLight,tableLight,paperLight,inkRoughness,edgeLight} from './light.js';
 import {bookProfile,papers} from '../lib/design.mjs';
@@ -21,7 +26,7 @@ export const looks=[
 ];
 
 export function studio(el,model,invalidate=()=>{},trim={x:1,y:1},total=125,url,problem){
- const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false});
+ const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:true});
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
  renderer.outputColorSpace=T.SRGBColorSpace;
  const draw=lensPass(renderer);
@@ -83,7 +88,10 @@ export function studio(el,model,invalidate=()=>{},trim={x:1,y:1},total=125,url,p
  grain.wrapS=grain.wrapT=T.MirroredRepeatWrapping;grain.repeat.set(54,54);grain.anisotropy=4;
  const floor=new T.Mesh(new T.PlaneGeometry(110,110),new T.MeshStandardMaterial({roughness:.92,map:grain,bumpMap:grain,bumpScale:.0035}));
  floor.position.z=-.003;floor.receiveShadow=true;scene.add(floor);
+ const room=stageUniforms(),set=scenography(scene,floor,trim,room,renderer);
+ const background=new T.Color();
  const cut=makeBinding(model);
+ const corners=boardCorners(book.group,cut.group);
  const fuzz=cut.group.getObjectByName('Волокна нити');
  cut.group.visible=false;closed.add(cut.group);
  // One pair of Cycles light maps per set, projected in scene coordinates.
@@ -150,10 +158,10 @@ export function studio(el,model,invalidate=()=>{},trim={x:1,y:1},total=125,url,p
     mat.bumpScale=.024;mat.roughness=.81;
   }
   const target=ground?'ground':yarn?'cotton':cloth?'case':paper?(hasBack?(moving?'turn':'leaf'):'under'):cap?'cover':seam?'fold':edges?'edges':slips?'slip':'board';
-  mat.customProgramCacheKey=()=>obj.name==='Торец страницы'?(moving?'turnEdge':'pageEdge'):target;
+  mat.customProgramCacheKey=()=>obj.name==='Срез'?'book-trim':obj.name==='Торец страницы'?(moving?'turnEdge':'pageEdge'):target;
   if(hasBack){mat.userData.show={value:0};mat.userData.vellum={value:0}}
   mat.onBeforeCompile=sh=>{
-   Object.assign(sh.uniforms,lightingFX.uniforms,{stock:mat.userData.sheetStock||stock,foil,plateMap,air,objectScale,closingAngle,windWeight:{value:slips?obj.userData.wind:1}});
+   Object.assign(sh.uniforms,room,lightingFX.uniforms,{stock:mat.userData.sheetStock||stock,foil,plateMap,air,objectScale,closingAngle,windWeight:{value:slips?obj.userData.wind:1}});
    if(ground||receiving)sh.fragmentShader=sh.fragmentShader.replace('#include <shadowmap_pars_fragment>',softShadow);
    Object.assign(sh.uniforms,{pileHeight,textureControls,stitches,stitchMap,paperTrace:trace,opacityPaper:transmission,turnPhase,floorTex:surf,lightTex:flux,surfaceTex:{value:(ground||cloth)?fibre.linen:fibre.pulp}, flax:flaxAmount,flatRef:ref,layerRise:lift,caseMode:binding,raySlope:sun,brightness:gain,outerColor:backdrop,turnLight:travel});
    if(hasBack){sh.uniforms.veil=mat.userData.vellum;sh.uniforms.reversePrint=mat.userData.back;sh.uniforms.reverseAmount=mat.userData.show}
@@ -168,7 +176,7 @@ export function studio(el,model,invalidate=()=>{},trim={x:1,y:1},total=125,url,p
     `)
    }
    sh.fragmentShader=[
-    'uniform vec3 textureControls;uniform float stitches;uniform vec4 foil;uniform sampler2D plateMap;',studioLight,maskShader,paper?satin:'',
+    'uniform vec3 textureControls;uniform float stitches;uniform vec4 foil;uniform sampler2D plateMap;',studioLight,maskShader,stageShader,paper?satin:'',
     receiving?leafShadow:'',
     hasBack?'uniform sampler2D reversePrint; uniform float reverseAmount;uniform float veil;':''
    ].join('\n')+'\n'+sh.fragmentShader;
@@ -313,7 +321,9 @@ if(foil.x>.5){
       outgoingLight*=1.-.43*inkDepth*inkDepth*(rig.y+rig.x*.38);
       outgoingLight+=vec3(.029,.025,.02)*varnish*(.11+.89*inkDepth);
     `]:[]),
-    paper?'outgoingLight=shoulder(outgoingLight*.89)/.922*handShade(worldSheet.z);':
+    ...(edges||slips||obj.name==='Срез'||obj.name==='Торец страницы'?[edgeFinish]:[]),
+    'outgoingLight*=gobo(worldSheet);',
+    ground?'if(roomLight.z<.5&&skyInfo.x<.5){outgoingLight=shoulder(outgoingLight)*handShade(worldSheet.z);}else{'+floorFinish+'outgoingLight*=gobo(worldSheet)*handShade(worldSheet.z);}':paper?'outgoingLight=shoulder(outgoingLight*.89)/.922*handShade(worldSheet.z);':
       'outgoingLight=shoulder(outgoingLight)*handShade(worldSheet.z);',
     '#include <opaque_fragment>'
    ].join('\n'))
@@ -326,6 +336,7 @@ if(foil.x>.5){
  let exposed=true,design='open',profile=structure('open',total);
  let keep=null,current=null,placements=new Map();
  const extras=fittings3D(book.group,cut.group,()=>{
+  field?.finish(current.design.build.corner,extras.file);
   plateMap.value=extras.mask||null;foil.value.w=extras.mask?1:0;
   if(keep)api.update(keep);
   renderer.shadowMap.needsUpdate=true;invalidate()
@@ -333,7 +344,7 @@ if(foil.x>.5){
  const ray=new T.Raycaster();
  let field=null,currentLight=looks[1],lastShut=0,wasLanding=false;
  el.appendChild(renderer.domElement);
- let lastView,exposureBase=1,exporting=false;
+ let focusPoint=new T.Vector3(),graded=false,lastView,exposureBase=1,exporting=false,restZ=0,transparent=false;
  const weak=navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4;
  let quality=weak?.75:1,elapsed=0,samples=0,changedAt=0;
  function setLight(scale=1){
@@ -349,7 +360,37 @@ if(foil.x>.5){
 
  const api={
   eye(){return lastView},
+  lamps(patch){
+   current={...current,design:{...current.design,...patch}};
+   setLight();renderer.shadowMap.needsUpdate=true
+  },
+  anchors(){return field?.group.visible?field.anchors(camera,placements):[]},
+  lampPoint(k){
+   const a=current.design[k];
+   const point=new T.Vector3(a.x*.24,a.y*.24,.16).project(camera);
+   return {x:(1+point.x)*.5,y:(1-point.y)*.5}
+  },
+  planePoint(x,y,z,local=false){
+   ray.setFromCamera(new T.Vector2(x*2-1,1-y*2),camera);
+   const plane=new T.Plane(new T.Vector3(0,0,1),-z);
+   if(local&&field)plane.applyMatrix4(field.group.matrixWorld);
+   const at=ray.ray.intersectPlane(plane,new T.Vector3());
+   if(!at)return null;
+   if(local&&field){
+    field.group.worldToLocal(at);at.x/=Math.min(1,camera.aspect)
+   }else{at.x/=.24;at.y/=.24}
+   return at
+  },
   canvas:renderer.domElement,
+  capture(height=297){
+   const roots=[block,closed,field?.group].filter(root=>root?.visible);
+   for(const root of roots)root.updateWorldMatrix(true,true);
+   camera.updateMatrixWorld(true);
+   return {roots,camera,focusPoint,cover:cut.group.visible||lastShut>.5,settings:current,mmPerUnit:height/(2.8*trim.y),prints:field?.group.visible?field.prints:null}
+  },
+  model(height=297){
+   return poseModel([block,closed,field?.group],current,height/(2.8*trim.y))
+  },
   adapt(delta,now){
    if(exporting||delta<=0||delta>200||now-changedAt<1200)return;
    elapsed+=delta;samples++;if(samples<36)return;
@@ -358,7 +399,8 @@ if(foil.x>.5){
    if(next!==quality){quality=next;changedAt=now;api.resize();invalidate()}
    samples=elapsed=0
   },
-  output(w,h){
+  output(w,h,alpha=false){
+   transparent=!!w&&alpha;
    exporting=!!w;
    if(!w){api.resize();return}
    renderer.setPixelRatio(1);renderer.setSize(w,h,false);lightingFX.resize(renderer);
@@ -377,10 +419,10 @@ if(foil.x>.5){
     mat.metalness=k===3?.34:0
    }
    setLight();
-   profile=bookProfile(structure(design,total),d.weight,paper);profile.weight=d.weight;
+   profile=bookProfile(structure(design,total),d.weight,paper);profile.weight=d.weight;profile.corner=d.build.corner;corners(d.build);
    foil.value.set(['plain','gold','silver','copper','relief','stamp','varnish'].indexOf(d.finish),d.strength/100,d.wear/100,0);
    closed.scale.z=trim.x*profile.depth;
-   closed.position.z=trim.x*(design==='wire'||design==='coil'?.046:design==='japanese'?.012:0);
+   closed.position.z=restZ=trim.x*(design==='wire'||design==='coil'?.046:design==='japanese'?.012:0);
    book.setProfile(profile);
    dress(settings,profile.depth);renderer.shadowMap.needsUpdate=true;
    stock.value.set(paper.shimmer,paper.roughness,paper.tooth);
@@ -395,11 +437,17 @@ if(foil.x>.5){
   },
   extras,
   ready:i=>Promise.all([extras.ready,...materials,...(lighting[i]||lighting[1])]),
-  mount(rows,images,reverse){
+  mount(rows,images,reverse,leafAt){
    field?.dispose();
-   field=scatter(rows,images,{trim,reverse,uniforms:{...lightingFX.uniforms,stock,paperTint},fibres:fibre.pulp,transmission});field.group.visible=false;scene.add(field.group)
+   field=scatter(rows,images,{trim,reverse,leafAt,uniforms:{...lightingFX.uniforms,stock,paperTint},fibres:fibre.pulp,transmission});
+   field.finish(current.design.build.corner,extras.file);
+   field.group.visible=false;scene.add(field.group)
   },
-  hands:lightingFX.hands,step:ms=>{const moving=extras.step(ms);if(moving)renderer.shadowMap.needsUpdate=true;return lightingFX.step(ms)||moving},
+  hands:lightingFX.hands,step:ms=>{
+   const moving=extras.step(ms),animate=set.step(ms,current?.design.stage);
+   if(moving||animate&&current?.design.stage.float)renderer.shadowMap.needsUpdate=true;
+   return lightingFX.step(ms)||moving||animate
+  },
   leafAt(x,y){
    ray.setFromCamera(new T.Vector2(2*x/innerWidth-1,1-2*y/innerHeight),camera);
    const hit=field?.pick(ray);
@@ -419,6 +467,12 @@ if(foil.x>.5){
   update(o){
    keep=o;
    if(extras.front)o={...o,cover:extras.front};
+   const endpapers=extras.art('frontEnd')||extras.art('rearEnd');
+   if(endpapers){
+    o={...o};
+    if(o.firstSpread&&extras.art('frontEnd'))o.left=extras.art('frontEnd');
+    if(o.lastSpread&&extras.art('rearEnd'))o.right=extras.art('rearEnd')
+   }
    book.update(o);extras.update(o);book.sampleBlock(pileHeight.value);cut.cover(o.cover);lift.value=o.binding?0:o.open;
    renderer.shadowMap.needsUpdate=true;
    transmission.value=o.translucency??defaults.translucency/100;
@@ -480,8 +534,19 @@ if(foil.x>.5){
    return {...h,axis:span>1?{x:dx/span,y:dy/span,span}:{x:1,y:0,span:innerWidth}}
   },
   render(o){
-   const {orbit,open,view,show}=o;
-   lightingFX.demo(show);setLight(o.lightGain??1);
+   const {orbit,open,view}=o;
+   const show=freezeFlight(o.show,current?.design.forces);
+   const live=appearance(current,o.grade,o.background);
+   if(design!==live.bindingType){
+    const base=current;
+    api.finish(papers[base.paper],live);current=base;
+    if(keep)api.update(keep)
+   }
+   if(o.grade||graded){
+    gradeMaterial(live,o.grade,{foil,paperTint,stock,paperMaterials,trimMaterials,clothMaterials});
+    dress(live,profile.depth);graded=!!o.grade
+   }
+   lightingFX.demo(show,o.sceneTime);setLight(o.lightGain??1);
    air.value.set(...(o.wind||[0,0,0]));
    const macro=show?.macro||0;
    let {yaw,tilt,zoom,panX,panY}=o;
@@ -498,18 +563,22 @@ if(foil.x>.5){
    book.group.scale.setScalar(bodyScale);
    book.group.position.z=-5*(1-bodyScale);
    bounce.intensity=orbit?2.38:0;
-   scene.background.set(o.background??(orbit?0x000000:backdrop.value));
+   scene.background=transparent?null:background.set(o.background??(orbit?0x000000:backdrop.value));
+   const decor=set.prepare(live,extras.art,extras.front||keep?.cover,trim.x*profile.depth*.184,spine,progress>.08,orbit,transparent,o.sceneTime??o.time);
+   block.position.z=decor.lifted;closed.position.z=restZ+decor.lifted;
+   block.rotation.set(decor.pitch,decor.yaw,0);closed.rotation.copy(block.rotation);
+   if(transparent)renderer.setClearColor(0x000000,0);
    book.group.visible=drawBlock;cut.group.visible=!!spine;binding.value=spine?1:0;
-   const clean=document.body.classList.contains('clean')||show?.t!=null||!!o.background;
+   const clean=o.photo||document.body.classList.contains('clean')||document.body.classList.contains('studio-clean')||show?.t!=null||!!o.background;
    const fill=clean?.93:sceneFill(innerWidth,innerHeight,orbit);
    const deskLevel=(show?.desk?.level||0)*ease(progress)*show?.weights[0]*(1-ease((show?.desk?.fan||0)+(show?.desk?.ring||0)))||0;
-   plate.visible=deskLevel>.005;
+   plate.visible=!transparent&&deskLevel>.005;
    plate.material.uniforms.lit.value=show?.desk?.glass||0;
    plate.material.uniforms.visibleGlass.value=deskLevel;
    let landing=null;
    if(field){
     field.group.visible=progress>0;
-    if(progress)landing=field.update({...show,options:current,placements},camera.aspect,clean?.96:fill,current?.design.lamps?{...currentLight,loc:key.position.toArray()}:currentLight,gain.value*(current?.design.lamps?.35+.5*current.design.key.gain+.15*current.design.rim.gain:1))
+    if(progress)landing=field.update({...show,options:live,placements},camera.aspect,clean?.96:fill,current?.design.lamps?{...currentLight,loc:key.position.toArray()}:currentLight,gain.value*(current?.design.lamps?.35+.5*current.design.key.gain+.15*current.design.rim.gain:1))
    }
    book.land(drawBlock?landing:null);
    if(wasLanding)renderer.shadowMap.needsUpdate=true;
@@ -572,7 +641,7 @@ if(foil.x>.5){
    objectScale.value.copy(modelScale);
    target.multiply(modelScale);
    if(spine){
-    target.z+=closed.position.z;
+    target.z+=restZ;target.x-=extras.caseExtension*1.15*trim.x;
     // Keep an upright tail and its knot together in the macro crop.
     if(design==='knot')target.z+=.041*trim.x*(focus-head)
    }
@@ -590,6 +659,9 @@ if(foil.x>.5){
     const weight=ease((1-Math.min(trim.x,trim.y))/.38);
     distance=blend(d,blend(neutral,d*Math.max(.47,trim.x),focus),weight);
    }
+   if(!spine)target.x+=extras.center*trim.x*(1-pull);
+   target.z+=(decor.lifted*.72-decor.shift*.39)*(1-pull)*(1-focus);
+   distance*=blend(decor.scale*(spine?1+.7*extras.caseExtension:1),1,focus);
    const dist=blend(blend(distance,36,pull),Math.max(lens,.49/camera.aspect)*Math.max(.47,trim.x),macro);
    if(fuzz)fuzz.visible=exposed&&dist/zoom<2.8;
    camera.up.set(-a*c,b*c,s);
@@ -634,9 +706,12 @@ if(foil.x>.5){
     }
     camera.clearViewOffset();camera.lookAt(focal)
    }
+   focal=filming(camera,focal,field,{...o,target});
+   focusPoint.copy(focal);
    camera.updateProjectionMatrix();
-   floor.visible=!orbit&&c>=0;
-   draw(scene,camera,focal,o);
+   floor.visible=decor.visible&&camera.position.z>floor.position.z;
+   set.orient(floor.visible);
+   if(!o.sampleOnly)draw(scene,camera,focal,o);
   }
  };
  api.resize();return api

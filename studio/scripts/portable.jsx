@@ -2,7 +2,8 @@ import {createRoot} from 'react-dom/client';
 import {useState} from 'react';
 import {initialSettings} from '../lib/studio';
 import {design,usedMedia} from '../lib/design.mjs';
-import {inspect,layoutFor} from '../lib/upload';
+import {compress,inspect,layoutFor} from '../lib/upload';
+import {localFile} from '../lib/embed.mjs';
 import {trimOf} from '../lib/format.mjs';
 import Editor from '../components/Editor';
 import '../app/globals.css';
@@ -32,7 +33,7 @@ function ready(data){
   data,
   preview:true,
   copies:async()=>await store('copies-'+book.versionId)||[],
-  html:template.replace('/*MODEL*/','window.port=window.parent.sdvigOffline.data;'),
+  html:template.replace('/*MODEL*/','window.portEditor=true;window.port=window.parent.sdvigOffline.data;'),
   async art(file){
    if(!/^image\/(png|jpeg|webp)$|^audio\/mpeg$/.test(file.type))throw Error('Поддерживаются JPG, PNG, WebP и MP3.');
    const id=crypto.randomUUID();data.media[id]=await dataURL(file);
@@ -54,7 +55,7 @@ function ready(data){
    const payload={...data,media,book:{...data.book,...draft}};
    const html=template.replace('/*MODEL*/',()=> 'window.port='+escaped(payload)+';');
    const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=UTF-8'}));
-   const a=document.createElement('a');a.href=url;a.download=(draft.title||'Сдвиг')+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
+   const a=document.createElement('a');a.href=url;a.download=localFile(draft.title);a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
   }
  };
  return book
@@ -63,40 +64,54 @@ async function load(data){
  const found=await store(data.book.versionId).catch(()=>null);
  if(found?.settings){
   found.settings.design=design(found.settings.design,found.pages);data.book=found;
-  const copies=await store('copies-'+found.versionId).catch(()=>[])||[];
-  const assets=[found,...copies.map(a=>a.draft)];
-  try{const item=JSON.parse(localStorage.getItem('sdvig:recovery:'+found.id+':'+found.versionId));if(item?.value)assets.push(item.value)}catch{}
-  for(const id of new Set(assets.flatMap(a=>usedMedia(a.settings.design))))data.media[id]=await store('file-'+id).catch(()=>null)
  }
+ // A recovery draft may reference media even before the first full save.
+ const {book}=data,copies=await store('copies-'+book.versionId).catch(()=>[])||[];
+ const assets=[book,...copies.map(a=>a.draft)];
+ try{const item=JSON.parse(localStorage.getItem('sdvig:recovery:'+book.id+':'+book.versionId));if(item?.value?.settings?.design)assets.push(item.value)}catch{}
+ for(const id of new Set(assets.flatMap(a=>usedMedia(a.settings.design))))data.media[id]??=await store('file-'+id).catch(()=>null)
  return ready(data)
 }
 async function importPDF(file,report){
  const signal=new AbortController().signal;
- const source=await inspect(file,signal);
+ const source=await inspect(file,signal,true);
  try{
   const split=layoutFor(source.sheets,'auto'),trim=trimOf(source.sheets,split),images=[];
-  const id='pdf-'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('');
-  let bytes=0;
+  const id='pdf-'+source.digest;
+  // Reserve enough space for every page and the base64 data URL header.
+  let remaining=210000000;
   for(let i=0;i<split.length;i++){
    report('Лист '+(i+1)+' из '+split.length);
    const {canvas}=await source.pdf.render(i,split[i]?2350:1720,{signal,previewOnly:true});
-   const url=canvas.toDataURL('image/webp',.9);
-   images.push(url);bytes+=url.length;canvas.width=canvas.height=1;
-   if(bytes>210000000)throw Error('Для автономной версии выбери PDF с меньшим объёмом изображений.');
+   try{
+    const budget=3*Math.floor((remaining/(split.length-i)-32)/4);
+    const url=await dataURL(await compress(canvas,.9,budget));
+    images.push(url);remaining-=url.length;
+   }finally{canvas.width=canvas.height=1}
   }
-  return load({book:{...base.book,versionId:id,split,trim,pages:split.length+split.filter(Boolean).length,title:file.name.slice(0,-4),settings:{...initialSettings,view:'studio',start:split.length>1?2:1}},media:{},images,geometry:base.geometry})
+  return load({book:{...base.book,versionId:id,author:'',split,trim,pages:split.length+split.filter(Boolean).length,title:file.name.slice(0,-4),settings:{...initialSettings,view:'studio',start:split.length>1?2:1}},media:{},images,geometry:base.geometry})
  }finally{await source.pdf.close()}
 }
 function Root({initial}){
  const [book,set]=useState(initial),[status,info]=useState(''),[busy,wait]=useState(false);
- const open=async(file)=>{
-  if(busy)return;wait(true);info('Проверяем PDF…');
-  try{const b=file?await importPDF(file,info):await load(base);set(b);info('')}
-  catch(e){info(e.message)}
+ const [session,next]=useState(0);
+ async function open(file,flush){
+  if(busy)return;
+  wait(true);info('Сохраняем изменения…');
+  try{
+   if(!await flush()&&!window.confirm('Не удалось сохранить правки. Открыть другую книгу без сохранения?')){
+    info('');return
+   }
+   info(file?'Проверяем PDF…':'Открываем демо…');
+   const b=file?await importPDF(file,info):await load(base);
+   set(b);next(v=>v+1);info('')
+  }catch(e){info(e.message)}
   finally{wait(false)}
- };
- window.sdvigOffline.importer=<><label className="open-pdf">Открыть PDF<input hidden type="file" accept=".pdf,application/pdf" disabled={busy} onChange={e=>{if(e.target.files[0])open(e.target.files[0]);e.target.value=''}}/></label>
- {book.versionId!==base.book.versionId&&<button disabled={busy} onClick={()=>open(null)}>К демо</button>}</>;
- return <><Editor key={book.versionId} book={book} onChange={set}/>{status&&<div className="file-progress" role="status">{status}{!busy&&<button onClick={()=>info('')}>Закрыть</button>}</div>}</>
+ }
+ const importer={open,busy,demo:book.versionId===base.book.versionId};
+ return <>
+  <div inert={busy}><Editor key={session} book={book} onChange={set} importer={importer}/></div>
+  {status&&<div className="file-progress" role="status">{status}{!busy&&<button onClick={()=>info('')}>Закрыть</button>}</div>}
+ </>
 }
 load(base).then(initial=>createRoot(document.getElementById('root')).render(<Root initial={initial}/>))

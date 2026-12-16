@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {cornerScale} from './rounding.js';
 import {openBinding,refinePages} from './finish.mjs';
 import {ease} from './performance.mjs';
 import {blockWidth,defaults,looseHeight,looseThickness,thickness as caliper,trimRows} from './stock.mjs';
@@ -171,6 +172,7 @@ function assemble(model,id,parent){
     }
     const obj=mesh(parent,key,geo,m,true);
     obj.userData.board=side;
+    if(key==='Нить')obj.userData.yarns=model.threadpaths[id];
     if(key==='Печать')title=obj;
     if(side)boards.push({obj,side})
   }
@@ -224,6 +226,7 @@ export function makeBook(model,compact=false) {
     geo.setAttribute('color',new T.BufferAttribute(rgb,3));
     geo.setAttribute('uv',new T.BufferAttribute(uv,2));
     const face=mesh(group,label,geo,paper(T.FrontSide));
+    face.userData.grid=[N,M];
     const obj={s,geo,face};face.material.userData.paper=true;face.userData.board=s;
     if(withBack) {
       const b=new T.BufferGeometry();
@@ -231,7 +234,7 @@ export function makeBook(model,compact=false) {
       for(const name of ['position','normal','color']) b.setAttribute(name,geo.attributes[name]);
       b.setAttribute('uv',new T.BufferAttribute(uvBack,2));
       obj.verso=mesh(group,label+' · оборот',b,paper(T.BackSide),false);
-      obj.verso.userData.board=s;
+      obj.verso.userData.board=s;obj.verso.userData.grid=[N,M];
       face.material.userData.back={value:null};obj.verso.material.userData.back={value:null};
       obj.verso.material.userData.paper=true;
     }
@@ -333,9 +336,29 @@ export function makeBook(model,compact=false) {
     const src=s<0?L:R,g=geometry(src.p,src.i);
     const mat=new T.MeshStandardMaterial({color:lift?white:0xf9f8f4,roughness:.82,side:T.DoubleSide});
     const slip=mesh(group,'Свободный край',g,mat);
-    slip.userData.board=s;slip.userData.wind=lift?.69:.36;
+    slip.userData.grid=[N,M];slip.userData.board=s;slip.userData.wind=lift?.69:.36;
     return {g,s,lift,slip}
   }));
+  function roundLeaf(p,format){
+    if(!profile.corner)return;
+    const width=blockWidth*(format?.width||100)/100,height=2.8*(format?.height||100)/100;
+    const radius=profile.corner*.0032;
+    const start=Math.max(0,Math.floor(N*(1-radius/width)));
+    for(let j=0;j<=M;j++){
+      const dy=Math.min(j,M-j)*height/M;
+      if(dy>=radius)continue;
+      for(let i=N;i>=start;i--){
+        const dx=(N-i)*width/N;
+        const ratio=cornerScale(dx,dy,radius);
+        if(!ratio)continue;
+        const k=(j*(N+1)+i)*3;
+        const offset=i-(radius-dx)*ratio*N/width;
+        const t=Math.floor(offset),w=offset-t,a=(j*(N+1)+t)*3;
+        for(let l=0;l<3;l++)p[k+l]=p[a+l]*(1-w)+p[a+l+3]*w;
+        p[k+1]+=(j<M*.5?1:-1)*(radius-dy)*ratio
+      }
+    }
+  }
   function floatSheet({g,s,lift,slip}){
     const z=s>0?zR:zL,air=s>0?airR:airL;
     const stack=s<0?f:1-f;
@@ -350,6 +373,7 @@ export function makeBook(model,compact=false) {
       p[k*3+1]=y*(1+extend*.33);
       p[k*3+2]=z[k]+S*(x+dx)-.0036-(1-lift)*free;
     }
+    roundLeaf(p);
     changed(g,N+1,M+1,s)
   }
   function edgeRise(u,y,s){
@@ -404,6 +428,12 @@ export function makeBook(model,compact=false) {
         p[idx+1]=y*(1+spread*.33+.58*bevel+.0005*(1-t)+.53*grain+.00046*sin(leaf*1.2+3*x)*(1-t));
         const loose=min(.55*(z[k]-base),.004*(1-exp(-4*x))+.014*u**4);
         p[idx+2]=base+S*(x+dx)+t*(z[k]-base-air[k]-.0036*min(1,air[k]*1000))+(t**5-t)*loose;
+        if(profile.corner){
+          const radius=profile.corner*.0032,ex=blockWidth*(1-u),ey=1.4-Math.abs(y);
+          const ratio=cornerScale(ex,ey,radius);
+          p[idx]-=s*C*(radius-ex)*ratio;p[idx+1]-=Math.sign(y)*(radius-ey)*ratio;
+          p[idx+2]-=S*(radius-ex)*ratio
+        }
       }
     }
     changed(g,blockRow,count+1,s);
@@ -497,6 +527,7 @@ export function makeBook(model,compact=false) {
         p[k+2]+=.002
       }
     }
+    roundLeaf(p,format);
     changed(geo,N+1,M+1,s);
     if(verso)thicken();
   }

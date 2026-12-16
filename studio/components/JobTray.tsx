@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {CloudUpload,X} from 'lucide-react';
 import {cached,cleanCache,continueUpload,forget} from '@/lib/queue';
+import {browserSheets} from '@/lib/upload-plan.mjs';
 import {resumeFrom} from '@/lib/upload';
 import {action} from '@/lib/client';
 import type {Job,Book} from '@/lib/studio';
@@ -120,7 +121,8 @@ export default function JobTray({queued,finished}:Props){
   }}/>
   {rows.map(job=>{
     const loading=job.stage==='uploading';
-    const percent=Math.round(100*job.progress/(loading?job.bytes:job.count));
+    const assembling=!loading&&browserSheets(job.bytes);
+    const percent=assembling?100:Math.round(100*job.progress/(loading?job.bytes:job.count));
     const failed=job.stage==='failed'||job.stage==='paused';
     const waiting=missing.includes(job.id);
     const interrupted=job.stalled||waiting||!!warning;
@@ -130,7 +132,7 @@ export default function JobTray({queued,finished}:Props){
       <div className={s.line}><CloudUpload size={19}/><strong>{job.title}</strong>
         <button aria-label={'Отменить загрузку «'+job.title+'»'} onClick={()=>cancel(job.id)}><X size={16}/></button>
       </div>
-      <p role="status">{failed?job.message||'Обработка приостановлена':loading?verifying?'Проверяем исходный PDF…':(waiting?'На сервере · ':'Передача файла · ')+percent+'%':'На сервере · '+job.progress+' из '+job.count+' листов'}</p>
+      <p role="status">{failed?job.message||'Обработка приостановлена':loading?verifying?'Проверяем исходный PDF…':(waiting?'На сервере · ':'Передача файла · ')+percent+'%':assembling?'Собираем оригинал PDF…':'На сервере · '+job.progress+' из '+job.count+' листов'}</p>
       {!failed&&<progress value={percent} max={100} aria-label="Готовность"/>}
       {loading&&job.hashes&&waiting&&<p>Выбери тот же PDF до {expires}. Загрузятся только недостающие части.</p>}
       {loading&&!job.hashes&&waiting&&<p>Продолжи эту загрузку с исходного устройства.</p>}

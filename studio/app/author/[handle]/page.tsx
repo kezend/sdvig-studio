@@ -1,3 +1,4 @@
+import {identity} from '@/lib/identity';
 import {catalog,authorByHandle} from '@/lib/catalog';
 import Shelf from '@/components/Shelf';
 import {notFound} from 'next/navigation';
@@ -10,5 +11,6 @@ export async function generateMetadata({params}:Params){
 export default async function Profile({params}:Params){
  const author=await authorByHandle((await params).handle);
  if(!author)notFound();
- return <Shelf author={author} books={await catalog(author.handle)}/>;
+ const [books,user]=await Promise.all([catalog(author.handle),identity()]);
+ return <Shelf author={author} books={books} signedIn={!!user}/>;
 }

@@ -9,7 +9,7 @@ import {proofSet,proofWidth} from './proofs.js';
 
 // These WebPs are lossy VP8 streams without a metadata or alpha chunk.
 function size(src){
- const path=new URL('../public'+src,import.meta.url);
+ const path=new URL('../public/reader/'+src,import.meta.url);
  const data=readFileSync(path);
  assert.equal(data.toString('ascii',8,16),'WEBPVP8 ');
  return {width:data.readUInt16LE(26)&16383,height:data.readUInt16LE(28)&16383,bytes:statSync(path).size}
@@ -33,46 +33,69 @@ function browser(t){
  t.after(()=>Object.assign(globalThis,before));
  return {loads,draws}
 }
-test('public demo is static, parameter-scoped and preserves the 63 spreads and A4 trim',async t=>{
+test('public demo preserves the cover, 63 spreads and the 5:7 trim of the main PDF',async t=>{
  const {loads,draws}=browser(t);
  t.mock.method(globalThis,'fetch',async()=>{throw Error('not a static URL')});
  const demo=await publication(new URLSearchParams('demo=sdvig'));
  assert.equal(demo.id,null);assert.equal(demo.preview,false);
- assert.equal(demo.total,125);assert.equal(demo.source.count,125);
- assert.equal(trimLabel(demo.trim),'А4 · 210 × 297 мм');
- assert.equal(opening(demo.settings).page,98);
+ assert.equal(demo.total,127);assert.equal(demo.source.count,127);
+ assert.equal(demo.title,demoInfo.title);assert.equal(demo.author,'Марина Устиновская');
+ assert.equal(demo.versionId,'c4e4b05e3f84');
+ assert.deepEqual(await demo.source.size(0),{width:1600,height:2240});
+ assert.deepEqual(demo.trim,{w:282.222,h:395.111});
+ assert.equal(trimLabel(demo.trim),'282,2 × 395 мм');
+ assert.equal(opening(demo.settings).page,100);
  assert.deepEqual(loads,[]);
  assert.equal(demo.settings.bindingType,'open');
  assert.equal(demo.settings.paper,'silk');
  const rows=planRows(demo.total,false,demo.split);
- assert.equal(rows.length,63);
+ assert.equal(rows.length,64);
  assert.deepEqual(rows[0],[1]);
- assert.deepEqual(rows.at(-1),[124,125]);
+ assert.deepEqual(rows[1],[2,3]);
+ assert.deepEqual(rows[2],[4,5]);
+ assert.deepEqual(rows.at(-1),[126,127]);
+ assert.deepEqual(rows.flat(),Array.from({length:127},(_,i)=>i+1));
  for(let i=0;i<demo.total;i++){
   const {canvas}=await demo.source.render(i,2800);
-  assert.equal(canvas.width,1400);assert.equal(canvas.height,1980)
+  assert.equal(canvas.width,1600);assert.equal(canvas.height,2240)
  }
- await assert.rejects(demo.source.render(125,300),/Нет такого/);
+ await assert.rejects(demo.source.render(127,300),/Нет такого/);
  await assert.rejects(publication(new URLSearchParams('demo=sdvig&preview=draft')),/not a static/);
  await assert.rejects(publication(new URLSearchParams('demo=sdvig&id=public')),/not a static/);
  await assert.rejects(publication(new URLSearchParams('demo=unknown')),/неполная/);
  draws.length=loads.length=0;
- const set=await proofSet({total:125,source:demo.source,split:false,settings:demo.settings,
-  fit:(c,pair,right,width)=>{assert.equal(pair,false);return printSize(width,iso)},
+ const set=await proofSet({total:demo.total,source:demo.source,split:false,settings:demo.settings,
+  fit:(c,pair,right,width)=>{assert.equal(pair,false);return printSize(width,5/7)},
   current:()=>true,progress(){}});
  assert.deepEqual(set.rows,rows);
- assert.equal(set.images.length,125);
- assert.equal(draws.length,125);
+ assert.equal(set.images.length,127);
+ assert.equal(draws.length,127);
  assert.equal(loads.length,8);
  assert.equal(new Set(loads).size,8);
- assert.equal(loads.every(u=>u.startsWith('/reader/demo/'+demoInfo.version+'/sheet-')),true);
+ assert.equal(loads.every(u=>u.startsWith('demo/'+demoInfo.version+'/sheet-')),true);
  assert.equal(loads.reduce((n,src)=>n+size(src).bytes,0)<2500000,true);
  const wrap=document.createElement('div');
  demo.contents(wrap,[2,3],false);
- const links=wrap.children[0].children;
- assert.equal(links.length,22);
- assert.equal(links.every(link=>parseHash(link.href,125).mode==='read'),true);
- assert.ok(links.some(link=>link.href==='#reading/98-99'))
+ assert.equal(wrap.children.length,0,'title spread has no links');
+ const targets=[5,7,9,11,13,15,23,32,43,51,61,62,63,69,79,91,101,112,113,116,119,123];
+ for(const single of [false,true]){
+  const holder=document.createElement('div');
+  demo.contents(holder,single?[4]:[4,5],single);
+  const links=holder.children[0].children;
+  assert.equal(links.length,targets.length);
+  let bottom=0;
+  for(const [i,a] of links.entries()){
+   const route=parseHash(a.href,demo.total);
+   const target=targets[i];
+   assert.equal(route.mode,'read');assert.equal(route.one,single);
+   assert.equal(route.page,single?target:target-target%2);
+   assert.ok(a.title.endsWith(' · '+target));
+   const x=parseFloat(a.style.left),y=parseFloat(a.style.top);
+   assert.ok(x>=0&&x+parseFloat(a.style.width)<=(single?100:50));
+   assert.ok(y>=bottom-.0001);
+   bottom=y+parseFloat(a.style.height);assert.ok(bottom<=100)
+  }
+ }
 });
 test('field textures respect a pixel budget for 1 to 600 pages including narrow editions',()=>{
  for(const [compact,pixels] of [[false,11600000],[true,4200000]]){

@@ -1,48 +1,164 @@
-.wrap{max-width:1550px;width:92%;margin:auto;padding-top:max(16px,env(safe-area-inset-top));letter-spacing:-.025em}
-.nav{display:flex;align-items:center;justify-content:space-between;min-height:66px; padding:8px 11px 8px 18px; border-radius:27px; background:var(--ui-card); box-shadow:var(--ui-shadow)}
-.nav a,.alt,.primary,.color,.color button{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:500}
-.nav a:last-child { padding:0 15px; min-height:44px; border-radius:var(--ui-control); background:var(--ui-well); }
-.nav a:first-child{font-size:25px;letter-spacing:-.065em}.nav a:hover,.textButton:hover{color:#d92710}
-.grid{margin:clamp(28px,6vh,80px) auto;max-width:1190px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(380px,1fr);align-items:start;gap:clamp(18px,3vw,42px)}
-.art,.sample{min-height:500px;background:#252422 url(/demo/binding.jpg) center/cover no-repeat;border-radius:32px;align-self:stretch}
-.sample{position:sticky;top:24px;color:white;align-self:start;padding:clamp(25px,4vw,70px);word-break:break-word;min-height:0;display:flex;flex-direction:column;gap:15px;justify-content:center;aspect-ratio:1.12;background-image:linear-gradient(125deg,#0002,#0000)}
-.name,.form h1{font-size:clamp(36px,3.8vw,64px);letter-spacing:-.065em;font-weight:500;line-height:1.04;text-wrap:balance}
-.sample p{white-space:pre-line;font-size:18px}
-.sample a{border:1px solid currentColor;padding:11px 20px;border-radius:30px;align-self:flex-start;margin-top:8px}
-.form{display:flex;flex-direction:column;gap:16px; max-width:540px; width:100%; margin:auto; padding:clamp(22px,2.4vw,36px); border-radius:32px; background:var(--ui-card); box-shadow:var(--ui-shadow)}
-.form h1{font-size:clamp(34px,3vw,48px)}
-.form p{color:#626261;text-wrap:pretty;line-height:1.45}
-.form label,.color{font-size:14px;font-weight:500}
-.form input:not([type=checkbox]),.form textarea{display:block;width:100%;font-size:16px;background:var(--ui-well);border-radius:var(--ui-control);border:1px solid transparent;padding:13px 15px;margin-top:7px;resize:vertical;font-weight:400}
-.form input:read-only:not([type=checkbox]){background:#e8e8e5}
-.form .password input:not([type=checkbox]){padding-right:48px}
-.password{position:relative;display:block}.password button{position:absolute;top:0;right:5px;height:100%;width:40px;display:grid;place-items:center}
-.form .primary,.form .alt{border-radius:18px;background:var(--ui-accent);color:white;min-height:49px;letter-spacing:-.02em;font-size:16px}
-.form .alt{background:none;color:#181817;border:1px solid #c5c5c2}
-.form .primary:hover{background:#c72912}.form .alt:hover{background:white}
-.form .hint{font-size:13px;overflow-wrap:anywhere}
-.color{justify-content:flex-start;gap:9px}.color button{width:29px;height:29px;border-radius:50%;corner-shape:round;color:white}.color{flex-wrap:wrap}
-.color button[aria-pressed=true]{outline:1.5px solid var(--ui-text);outline-offset:2px}
-.color button:first-child{margin-left:auto}
-.checkbox{display:flex;align-items:center;gap:9px;cursor:pointer}.checkbox input{width:19px;height:19px;accent-color:#e73119}
-.form [role=alert]{color:#a62315;font-size:14px;border-radius:15px;background:var(--ui-tint);padding:12px 14px}
-.form button:disabled{opacity:.55}
-.form input[readonly]{text-overflow:ellipsis}
-.form :is(input,textarea):focus{outline-color:var(--ui-text);outline-offset:0}
-.form .textButton {min-height:36px;font-weight:500;line-height:1.2}
-.form .alt:hover{background:#f8f8f6}
-.form .checkbox input {flex-shrink:0}
-.center{padding:10vh 0;text-align:center}.textButton{text-align:center;font-size:15px}
-.extra{max-width:540px;margin:12px auto;border-radius:var(--ui-radius);background:var(--ui-card);box-shadow:var(--ui-shadow)}
-.extra .form{padding-top:0;box-shadow:none}
-.extra summary{cursor:pointer;padding:18px clamp(22px,2.4vw,36px);font-weight:500}.extra h1{display:none}
-@media(max-width:800px){.grid{display:flex;max-width:490px;flex-direction:column;gap:26px}.wrap{padding-top:max(10px,env(safe-area-inset-top))}.nav{min-height:58px;border-radius:22px;padding:7px 8px 7px 14px}.grid>div{width:100%}.sample,.art{min-height:0;position:static;aspect-ratio:auto}.art{height:clamp(125px,25vh,220px)}.form{gap:14px;padding:20px;border-radius:24px}.art,.sample{border-radius:24px}.color{gap:7px}.color button{width:26px;height:26px}}
-
-@media (max-width:410px) {
-  .grid{margin:18px auto 28px;gap:14px}
-  .art{height:clamp(96px,19vh,134px)}
-  .form h1{font-size:30px}
-  .form .alt{height:auto;min-height:49px;line-height:1.3;padding:10px}
-  .color {gap:8px}
-  .color button:first-child{margin-left:0}
+.grid {
+  width: var(--site-width);
+  max-width: 1440px;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: 47% minmax(0, 1fr);
+  gap: 6%;
+  padding: clamp(42px, 4.3vw, 75px) 0 clamp(54px, 5.35vw, 98px);
+  min-height: min(900px, calc(100svh - var(--site-head) - 105px));
+}
+.grid > div { min-width: 0 }
+.art {
+  position: relative;
+  min-height: 470px;
+  overflow: hidden;
+  border-radius: clamp(21px, 2vw, 34px);
+  background: #282622;
+}
+.art img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+  transition: transform .7s cubic-bezier(.2,.74,.25,1);
+}
+.art span, .primary, .alt, .textButton, .color, .color button, .checkbox, .links, .divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-weight: 500;
+}
+.art span {
+  position: absolute;
+  bottom: 24px;
+  left: 24px;
+  min-height: 46px;
+  background: white;
+  color: var(--ui-text);
+  box-shadow: var(--ui-raised);
+  border-radius: 14px;
+  padding-inline: 17px;
+  font-size: .9375rem;
+}
+.form, .extra {
+  width: 100%;
+  max-width: 490px;
+  margin: auto;
+}
+.form { display: flex; flex-direction: column; gap: 18px }
+.form :is(h1,h2), .preview > h2 {
+  font-size: clamp(2.3rem, 3.8vw, 3.9rem);
+  line-height: 1.04;
+  letter-spacing: -.052em;
+  font-weight: 500;
+}
+.form h2, .preview > h2 { font-size: clamp(1.375rem, 1.9vw, 2.25rem); letter-spacing: -.035em }
+.form p { color: var(--site-quiet); line-height: 1.45; font-size: 1rem; text-wrap: pretty }
+.form p a { color: var(--ui-text); text-decoration: underline; text-underline-offset: 3px }
+.form label, .color { font-size: .9375rem; font-weight: 500 }
+.form input:not([type=checkbox]), .form textarea {
+  display: block;
+  width: 100%;
+  font-weight: 400;
+  font-size: 1rem;
+  box-shadow: 0 0 0 1px #d9d9d5;
+  background: white;
+  padding: 15px 16px;
+  border-radius: 15px;
+  margin-top: 8px;
+  resize: vertical;
+}
+.form input::placeholder, .form textarea::placeholder { color: var(--ui-muted) }
+.form input:read-only:not([type=checkbox]) { background: #eaeae7; text-overflow: ellipsis }
+.form .password input:not([type=checkbox]) { padding-right: 52px }
+.password { position: relative; display: block }
+.password button {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 100%;
+  color: var(--site-quiet);
+  border-radius: 13px;
+}
+.password button[aria-pressed=true] { color: var(--ui-text) }
+.form :is(input:not([type=checkbox]),textarea):focus { outline: 2px solid var(--ui-text); outline-offset: 0 }
+.primary, .alt {
+  min-height: 52px;
+  text-align: center;
+  padding: 10px 14px;
+  font-size: 1.0625rem;
+  border-radius: 15px;
+  background: var(--site-red);
+  color: white;
+}
+.primary { margin-top: 4px }
+.alt { color: var(--ui-text); border: 1px solid #c4c4bf; background: transparent }
+.form .hint { font-size: .875rem; overflow-wrap: anywhere; line-height: 1.42; color: var(--site-quiet) }
+.links { margin: -8px 0; flex-wrap: wrap }
+.links:has(:nth-child(2)) { justify-content: space-between }
+.textButton { min-height: 42px; font-size: .96rem; line-height: 1.3 }
+.divider { color: var(--ui-muted); font-size: .9375rem; font-weight: 400; gap: 16px }
+.divider::before, .divider::after { content: ""; height: 1px; background: var(--site-line); flex: 1 }
+.form [role=alert], .form [role=status] {
+  color: #a12516;
+  font-size: .9375rem;
+  border-radius: 13px;
+  padding: 13px 16px;
+  background: #ffe4dd;
+}
+.form [role=status] { color: #19593c; background: #dcefe5 }
+.form button:disabled { opacity: .62 }
+.form label + .hint { margin-top: -8px }
+.preview { position: sticky; top: 28px; align-self: start; display: grid; gap: 20px }
+.color { justify-content: flex-start; gap: 12px; flex-wrap: wrap }
+.color span { margin-right: auto }
+.color button { width: 36px; height: 36px; border-radius: 50%; color: white; corner-shape: round }
+.color button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--ui-bg), 0 0 0 5px var(--ui-text) }
+.color button:focus-visible { outline-offset: 6px }
+.checkbox { justify-content: flex-start; cursor: pointer; gap: 11px; min-height: 40px }
+.checkbox input { flex: none; width: 20px; height: 20px }
+.extra { margin-top: 24px; border-top: 1px solid var(--site-line) }
+.extra summary { font-weight: 500; padding-block: 19px }
+.extra h2 { display: none }
+.center {
+  padding-block: clamp(60px, 14vh, 160px);
+  text-align: center;
+  width: var(--site-width);
+  margin: auto;
+}
+.center .form { max-width: 560px }
+.center .form h1 { font-size: clamp(2.125rem, 4vw, 3.4rem) }
+.center :is(.primary,.textButton) { width: min(100%, 330px); align-self: center }
+.center .form p { max-width: 29em; margin-inline: auto }
+@media (hover:hover) {
+  .art:hover img { transform: scale(1.035) }
+  .art:hover span, .textButton:hover, .form p a:hover, .password button:hover { color: var(--site-red) }
+  .primary:hover { background: #b82712 }
+  .alt:hover { background: white }
+}
+@media (max-width:980px) {
+  .grid { grid-template-columns: 50% minmax(0,1fr); gap: 5% }
+  .color { gap: 10px }
+  .color button { width: 33px; height: 33px }
+}
+@media (max-width:800px) {
+  .grid { display: flex; flex-direction: column; gap: 38px; max-width: 490px; padding: 38px 0 40px; min-height: 0 }
+  .form { gap: 16px }
+  .form h1 { font-size: clamp(2.125rem, 9.2vw, 3.125rem) }
+  .art { min-height: 0; aspect-ratio: 1.82 }
+  .art span { left: 16px; bottom: 16px; font-size: .875rem; min-height: 43px; padding-inline: 14px }
+  .preview { position: static; width: 100% }
+  .links { margin: -5px 0 }
+}
+@media (max-width:400px) {
+  .color span { width: 100%; margin-bottom: 4px }
+  .color { gap: 14px }
+  .form h1 { font-size: 2rem }
+  .primary, .alt { font-size: 1rem }
 }

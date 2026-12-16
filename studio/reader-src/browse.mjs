@@ -50,7 +50,10 @@ export function browsePose(out,desk,n,total,aspect,fill,pair=null){
  const halfWidth=(w*.5-hero*(pair?.53:.38))*(.58+.42*aperture);
  const fanX=u*halfWidth;
  const fanY=hero*(.096-(.19+.16*aperture)*u*u);
- const fanZ=6.4-(pair?8.2:5.3)*reach-.071*d;
+ // Give the left and right banks different levels even at equal
+ // distances from the selected spread. The rear cards lie flat.
+ const fanZ=6.4-(pair?8.2:5.3)*reach-.075*d+.018*Math.tanh(delta*3);
+ const lifted=1-ease(d);
  const fanH=hero*(1-.32*Math.abs(u));
  // Dense pages behind, open intervals at the front. The angular map
  // remains periodic at the seam, including a one-page imported PDF.
@@ -62,7 +65,7 @@ export function browsePose(out,desk,n,total,aspect,fill,pair=null){
  const ringH=Math.min(h*(pair?.51:.56),w*(pair?.47:.735))*(1-.66*Math.tanh(Math.abs(offset)*.19));
  const ringX=x*w*(.37+.03*tilt);
  const ringY=h*(-.14+rear*(.26+.26*tilt));
- const ringZ=6.4-rear*21-(pair?3.5*Math.tanh(Math.abs(offset)*.55):0);
+ const ringZ=6.4-rear*21-(pair?3.5*Math.tanh(Math.abs(offset)*.55):0)+x*(1-rear)**3;
  const near=1-ease((Math.abs(offset)-.2)/2.8);
  const mix=(a,b)=>a+(b-a)*blend;
  const focus=mix(Math.exp(-d*1.1),near);
@@ -73,8 +76,13 @@ export function browsePose(out,desk,n,total,aspect,fill,pair=null){
  out.x=mix(fanX,ringX)*perspective;
  out.y=(mix(fanY,ringY)+rise*h*.073)*perspective;
  out.scale=mix(fanH,ringH)/looseHeight*perspective;
- out.rx=mix(.055+.135*u*u,.04+rear*(.09+.38*tilt));
- out.ry=mix(-u*(.65+.37*aperture),-1.16*x);
+ // At the rear of the carousel the tangent becomes horizontal.
+ // Stand the prints edge-on there, instead of intersecting both
+ // sides of the orbit in the same near-coplanar patch.
+ out.fold=mix(lifted,1-ease(Math.abs(offset)));
+ out.paper=mix(lifted,1-rear);
+ out.rx=mix(.055*lifted,(.04+rear*(.09+.38*tilt))*(1-rear));
+ out.ry=mix(-u*(.65+.37*aperture)*lifted,.5*theta-.77*x);
  out.rz=mix(-u*(.49+.54*aperture),-.14*x);
  out.curl=.047+.124*(1-focus);
  out.focus=focus;

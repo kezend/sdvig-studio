@@ -20,18 +20,18 @@ export function lensPass(renderer){
   float radius=min(.027,aperture*abs(plane/depth-1.)*.095);
   vec4 past=oldPV*invertPV*vec4(st*2.-1.,z*2.-1.,1.);
   vec2 speed=clamp(.5*(past.xy/max(.0001,past.w)+1.)-st,-.09,.09)*shutter;
-  vec3 c=texture2D(rgb,st).rgb;
+  vec4 c=texture2D(rgb,st);
   float size=length(speed)+radius;
   if(size>0.00015){
    for(int i=1;i<=16;i++){
     float q=float(i)/16.;
     float a=2.399963*float(i);
     vec2 delta=vec2(cos(a),sin(a))*px*sqrt(q)*radius;
-    c+=texture2D(rgb,clamp(st+delta+speed*(q-.5),0.,1.)).rgb;
+    c+=texture2D(rgb,clamp(st+delta+speed*(q-.5),0.,1.));
    }
    c/=17.;
   }
-  gl_FragColor=vec4(c,1.);
+  gl_FragColor=c;
   #include <colorspace_fragment>
  }`});
  screen.add(new T.Mesh(new T.PlaneGeometry(2,2),material));
@@ -50,7 +50,7 @@ export function lensPass(renderer){
   }
   renderer.setRenderTarget(plate);
   try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(null)}
-  const dt=o.time-last;
+  const dt=Math.abs(o.time-last);
   pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
   u.invertPV.value.copy(pv).invert();
   u.nearFar.value.set(camera.near,camera.far);

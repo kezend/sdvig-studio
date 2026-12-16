@@ -348,6 +348,11 @@ body.galleryLight #vignette{opacity:.17}
    table, the fan and the circular gallery. */
 #formations{gap:1px}
 #formations button{white-space:nowrap;flex-shrink:0}
+#formations.compact{width:max-content;gap:6px}
+#formations #spatial{width:114px}
+#formations.compact [data-form],#formations.compact .sep{display:none}
+#formations.compact #spatial{width:148px}
+#formations.compact #gather{flex:auto;font-size:13px;padding:0 12px;gap:5px}
 #deskbar{position:relative}
 body.browsing #lights #lightBox{display:none}
 #shapeTune{display:flex;align-items:center;gap:10px;padding:0 10px 0 9px;min-height:29px;font-size:13px;font-weight:500}
@@ -358,7 +363,7 @@ body.browsing #deskbar #examine{color:#fff;font-variant-numeric:tabular-nums}
 @media(max-width:860px) and (min-height:591px),(max-width:860px) and (orientation:portrait){
  body.browsing #caption{bottom:153px}
 }
-@media(max-width:740px){
+@media(max-width:795px){
  #formations button{padding-inline:8px;font-size:12px;gap:0}
  #formations [data-form] svg{display:none}
  #shapeTune{font-size:12px;gap:6px;padding:0 5px}
@@ -428,3 +433,105 @@ body.browsing #deskbar #examine{color:#fff;font-variant-numeric:tabular-nums}
 .demo-toc{position:absolute;inset:0;pointer-events:none}
 .demo-toc a{position:absolute;display:block;pointer-events:auto;cursor:pointer;border-radius:4px}
 .demo-toc a:hover,.demo-toc a:focus-visible{background:#e731191b;box-shadow:inset 2px 0 var(--blue);outline:0}
+/* Only the authenticated editor preview creates these handles. */
+.authorGuides{position:absolute;inset:0;z-index:90;touch-action:none;user-select:none;cursor:crosshair}
+.authorGuides[hidden],.guideBox[hidden]{display:none}
+.editing-guides :is(#formations,#showplay,#bookDetails,#modes,#physical){opacity:0;pointer-events:none}
+.guideMarks button{position:absolute;transform:translate(-50%,-50%);background:#19191acc;color:white;border:1.5px solid white;font:500 11px/1 Onest,sans-serif;box-shadow:0 2px 6px #0003;border-radius:20px;min-height:23px;min-width:23px;padding:4px 5px;cursor:grab;touch-action:none}
+.guideMarks button[aria-pressed=true]{background:#e53e21;box-shadow:0 0 0 4px #ff5b3140}
+.guideMarks button:is([data-id=key],[data-id=rim]){padding:9px 14px;font-size:13px;border:2px solid #fff;box-shadow:0 0 0 8px #fff3,0 0 34px 11px #fff6}
+.guideMarks button[data-id=rim]{background:#203469}
+.guideBar{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;position:absolute;max-width:96%;width:max-content;bottom:5%;left:50%;transform:translateX(-50%);background:#19191aee;backdrop-filter:blur(16px);border:1px solid #fff3;border-radius:22px;padding:6px;color:white;cursor:default}
+.guideBar span,.guideBar button{white-space:nowrap;line-height:1.2;font-size:13px;padding:7px 10px}
+.guideBar button{border:0;border-radius:16px;background:#ffffff21;color:white;cursor:pointer}
+.guideBar button[aria-pressed=true]{background:white;color:#222}
+.guideBar button:last-child{background:#e53e21}
+.guideBar button:disabled{opacity:.55}
+.guideBox{position:absolute;pointer-events:none;border:1px solid #ff6938;box-shadow:0 0 0 1px #fff8;background:#ff6e421f}
+/* A host selects only a skin and an optional six-digit accent. */
+body[data-player]{--blue:var(--player-accent,#e73119)}
+body[data-player=ink]{--glass:#171719}
+body[data-player=light] .pill{--glass:#fffffff5;--edge:#13131622;--soft:#38383f;color:#15151b}
+body[data-player=light] .pill :is(button,a):hover{background-color:#16171b13}
+body[data-player=light] #lights .here i{outline-color:#111}
+body[data-player] #modes a.on,body[data-player] .pill button.on{background:var(--player-accent,#e73119);color:var(--player-ink,#fff)}
+body[data-player] input{accent-color:var(--blue)}
+body[data-player] :is(button,input,select,a):focus-visible{outline-color:var(--blue)}
+body[data-player=light] #formations #spatial{color:#202126;background:#0001}
+body[data-player=light] #lights #lit{color:#202126}
+body[data-player=light] .pill .sep{background-color:#16171925}
+body[data-player=light] #progress .pill{color:#15151b}
+body[data-player=light] #nav #number{color:#15151b}
+body[data-player] #restore{opacity:.55}
+body[data-player] #restore:hover,body[data-player] #restore:focus-visible{opacity:1}
+@media(min-width:710px){#formations #spatial{width:clamp(132px,16vw,189px)}}
+@media(max-width:620px){#formations.compact #spatial{width:clamp(128px,48vw,198px)}}
+@media(max-height:526px) and (max-width:530px){
+ body.editing #brand{visibility:hidden}
+ body.editing #modes{min-width:0}
+ body.editing #modes a{padding-inline:6px}
+ body.editing #lights button{width:22px}
+ body.editing #lights i{width:16px;height:16px}
+ body.editing #caption{display:none}
+}
+
+/* The editor shows the title and page actions outside the preview. Public
+   readers retain their full header and toolbars. */
+#previewTools,body.editing #brand { display:none }
+body.editing #hud header {
+  display:flex; justify-content:space-between; align-items:center;
+  gap:6px; left:14px; right:14px; top:14px;
+}
+body.editing #hud #modes { min-width:0; flex:none }
+body.editing #hud #modes a { font-size:14px; padding-inline:12px; line-height:1.15; min-height:35px }
+body.editing #actions .sep { display:none }
+body.editing #hud :is(#flightTools,#formations) { top:68px }
+body.editing #hud #actions .btntext { display:none }
+body.editing #hud #actions button { width:35px; padding:0 }
+body.editing #hud #actions #info { display:flex }
+body.editing #hud .pill { border-radius:16px; box-shadow:0 3px 14px #0001 }
+body.editing #hud .pill :is(a,button) { border-radius:12px }
+body.editing #hud #caption { font-size:12px }
+@media(max-width:860px) {
+  body.editing #hud footer { grid-template-columns:1fr 1fr; gap:7px; bottom:12px; left:10px; right:10px }
+  body.editing #hud :is(#progress,#inspect,#showplay,#deskbar) { grid-column:1/-1; grid-row:1; justify-self:center }
+  body.editing #hud #scrub { top:-18px; bottom:auto; max-width:240px }
+  body.editing #caption { display:none }
+}
+@media(max-width:570px),(max-height:500px) and (max-width:780px) {
+  body.editing #hud header { top:8px; left:8px; right:8px; gap:5px }
+  body.editing #hud #modes { flex:1 1 auto; max-width:390px; gap:0; padding:3px }
+  body.editing #hud #modes a { flex:1; font-size:clamp(12px,3.22vw,14px); padding-inline:3px; min-height:33px; letter-spacing:-.025em; justify-content:center }
+  body.editing #hud #previewTools { display:block; margin-left:auto }
+  body.editing #previewTools summary { cursor:pointer; display:grid; place-items:center; list-style:none; width:40px; height:40px }
+  body.editing #previewTools summary::-webkit-details-marker { display:none }
+  body.editing #previewTools[open] summary { color:#191919; background:#fff }
+  body.editing #hud #actions { position:absolute; top:47px; right:0 }
+  body.editing #hud:not(:has(#previewTools[open])) :is(#actions,#control,#lights,#readingView) { display:none }
+  body.editing #hud footer { bottom:8px; gap:6px; left:7px; right:7px }
+  body.editing #hud #inspect { width:fit-content; max-width:100%; gap:0; padding:3px }
+  body.editing #hud #inspect button { padding:0 clamp(5px,1.8vw,10px); font-size:12px; min-height:34px }
+  body.editing #hud #inspect #openbook { padding-inline:9px; min-width:auto }
+  body.editing #hud :is(#flightTools,#formations) { top:55px }
+  body.editing #hud:has(#previewTools[open]) :is(#flightTools,#formations) { visibility:hidden }
+  body.editing #hud #panels { bottom:60px; max-height:calc(100% - 110px) }
+  body.editing #hud #nav { gap:0; padding:3px }
+  body.editing #hud #nav button { min-height:32px; height:32px }
+  body.editing #hud #scrub { top:-15px; max-width:210px }
+  body.editing #hud #control { justify-self:end; gap:0 }
+}
+@media(max-width:360px) {
+  body.editing #hud header { left:4px; right:4px; gap:3px }
+  body.editing #hud #modes a { font-size:11.5px; padding-inline:2px }
+  body.editing #hud #inspect button { padding-inline:5px; font-size:11.5px }
+  body.editing #hud #flightTools { padding:3px; width:calc(100vw - 8px); max-width:330px; gap:0; justify-content:space-between }
+  body.editing #hud #flightTools button { padding-inline:2px; font-size:11px; min-width:0; min-height:30px; letter-spacing:-.025em }
+  body.editing #hud #flightTools :is(#circle,#play40) { width:24px; flex:none; font-size:0; margin:0 }
+  body.editing #hud #flightTools #scatter { font-size:0; width:25px; flex:none }
+  body.editing #hud #flightTools #scatter svg { display:block; width:16px }
+  body.editing #hud #flightTools button svg { flex:none }
+  body.editing #hud #inspect #openbook { padding-inline:6px }
+  body.editing #hud footer { left:4px; right:4px; column-gap:3px; grid-template-columns:minmax(0,1fr) auto }
+  body.editing #hud #lights>button { width:20px }
+  body.editing #hud #control button.ico { width:26px }
+}

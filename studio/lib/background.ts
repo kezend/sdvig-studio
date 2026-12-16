@@ -3,7 +3,7 @@ import {Buffer} from 'node:buffer';
 import {check,uuid,StudioError} from './publications';
 import {complete,findUpload,type Pending} from './ingest';
 
-import {checksum,chunkSize,versionAssets,retention} from './upload-plan.mjs';
+import {browserSheets,checksum,chunkSize,versionAssets,retention} from './upload-plan.mjs';
 const groupSize=6;
 const stale=45000;
 const prefix=(id:string)=>'v/'+id+'/';
@@ -22,10 +22,19 @@ export async function uploadChunk(db:D1Database,bucket:R2Bucket,owner:string,req
   const buffer=await req.arrayBuffer();
   check(buffer.byteLength===bytes,'Не совпадает размер части PDF.',409);
   if(u.hashes)check(await checksum(buffer)===JSON.parse(u.hashes)[part],'Содержимое PDF отличается. Выбери исходный файл.',409);
-  const stored=await bucket.put(key,buffer,{onlyIf:{etagDoesNotMatch:'*'}});
+  let stored=false,etag:string|null=null;
+  if(u.multipart_id){
+    if(part===0)check(new TextDecoder().decode(new Uint8Array(buffer,0,Math.min(bytes,1024))).includes('%PDF-'),'Не удалось распознать PDF.');
+    // A retry must not overwrite a part already acknowledged in D1.
+    if(await db.prepare('SELECT 1 FROM parts WHERE upload_id=? AND name=? AND etag IS NOT NULL').bind(u.id,key).first())return {ok:true};
+    const handle=bucket.resumeMultipartUpload(prefix(u.id)+'original.pdf',u.multipart_id);
+    etag=(await handle.uploadPart(part+1,buffer)).etag;
+  }else{
+    stored=!!(await bucket.put(key,buffer,{onlyIf:{etagDoesNotMatch:'*'}}));
+  }
   const timestamp=Date.now();
   const [,touched,queued]=await db.batch([
-    db.prepare('INSERT OR IGNORE INTO parts(upload_id,name,bytes) SELECT id,?,? FROM uploads WHERE id=? AND owner=? AND stage=?').bind(key,bytes,u.id,owner,'uploading'),
+    db.prepare('INSERT OR IGNORE INTO parts(upload_id,name,bytes,etag) SELECT id,?,?,? FROM uploads WHERE id=? AND owner=? AND stage=?').bind(key,bytes,etag,u.id,owner,'uploading'),
     db.prepare("UPDATE uploads SET progress=(SELECT SUM(bytes) FROM parts WHERE upload_id=? AND name LIKE '%/chunk/%'),touched=? WHERE id=? AND owner=? AND stage='uploading'").bind(u.id,timestamp,u.id,owner),
     db.prepare("UPDATE uploads SET stage='queued',progress=0,touched=? WHERE id=? AND owner=? AND stage='uploading' AND progress=bytes")
       .bind(timestamp,u.id,owner)
@@ -41,7 +50,7 @@ export async function uploadChunk(db:D1Database,bucket:R2Bucket,owner:string,req
   return {ok:true};
 }
 export async function jobs(db:D1Database,owner:string){
-  const result=await db.prepare("SELECT u.id,u.title,u.stage,u.cache_key AS cacheKey,u.book_id AS bookId,u.progress,u.bytes,u.message,u.touched,u.hashes,EXISTS(SELECT 1 FROM parts WHERE upload_id=u.id AND name LIKE '%/mini/1') AS cover,json_array_length(u.split) AS count,(SELECT group_concat(name) FROM parts WHERE upload_id=u.id AND name LIKE '%/chunk/%') AS parts FROM uploads u WHERE u.owner=? AND stage!='legacy' AND touched>=? ORDER BY created_at DESC")
+  const result=await db.prepare("SELECT u.id,u.title,u.stage,u.cache_key AS cacheKey,u.book_id AS bookId,u.progress,u.bytes,u.message,u.touched,u.hashes,EXISTS(SELECT 1 FROM parts WHERE upload_id=u.id AND name LIKE '%/mini/1') AS cover,json_array_length(u.split) AS count,(SELECT group_concat(name) FROM parts WHERE upload_id=u.id AND name LIKE '%/chunk/%') AS parts FROM uploads u WHERE u.owner=? AND u.stage NOT IN ('legacy','preparing') AND touched>=? ORDER BY created_at DESC")
     .bind(owner,Date.now()-retention).all<{id:string;stage:string;touched:number;parts:string|null;hashes:string|null;cover:number}>();
   return result.results.map(({parts,touched,hashes,cover,...j})=>({...j,
     stalled:j.stage==='uploading'&&touched<Date.now()-20000,expires:touched+retention,cover:Boolean(cover),hashes:hashes&&j.stage==='uploading'?JSON.parse(hashes):null,
@@ -55,8 +64,22 @@ export async function retryJob(db:D1Database,bucket:R2Bucket,owner:string,id:unk
   if(result.meta.changes)waitUntil(processJob(db,bucket,owner,uploadId));
   return {ok:true};
 }
-async function assemble(bucket:R2Bucket,u:Pending){
+async function assemble(db:D1Database,bucket:R2Bucket,u:Pending){
   const root=prefix(u.id),target=root+'original.pdf';
+  if(u.multipart_id){
+    // Only tiny part receipts travel here, even for an 80-part PDF.
+    // A previous attempt may have committed R2 before losing its response.
+    if(await bucket.head(target))return;
+    const receipts=await db.prepare("SELECT name,etag FROM parts WHERE upload_id=? AND etag IS NOT NULL")
+      .bind(u.id).all<{name:string;etag:string}>();
+    const parts=receipts.results.map(({name,etag})=>({partNumber:Number(name.split('/').pop())+1,etag}))
+      .sort((a,b)=>a.partNumber-b.partNumber);
+    check(parts.length===Math.ceil(u.bytes/chunkSize)&&parts.every((p,i)=>p.partNumber===i+1),'Не хватает частей PDF.');
+    const handle=bucket.resumeMultipartUpload(target,u.multipart_id);
+    await handle.complete(parts);
+    return;
+  }
+  // Older resumable uploads and server-split books keep their existing format.
   const keys=Array.from({length:Math.ceil(u.bytes/chunkSize)},(_,i)=>root+'chunk/'+i);
   if(await bucket.head(target)){
     await bucket.delete(keys);
@@ -90,7 +113,14 @@ async function processJob(db:D1Database,bucket:R2Bucket,owner:string,id:string){
   if(!claimed.meta.changes)return;
   try {
     const u=await findUpload(db,owner,id);
-    await assemble(bucket,u);
+    await assemble(db,bucket,u);
+    if(browserSheets(u.bytes)){
+      // The original is for download only. Never buffer it in this isolate.
+      const original=await bucket.head(prefix(id)+'original.pdf');
+      check(original&&original.size===u.bytes,'Не удалось собрать исходный PDF.');
+      await complete(db,bucket,owner,'finish',id,true);
+      return;
+    }
     const {PDFDocument,PDFName}=await import('pdf-lib');
     const original=await bucket.get(prefix(id)+'original.pdf');
     check(original&&original.size===u.bytes,'Не удалось собрать исходный PDF.');
@@ -128,7 +158,7 @@ async function processJob(db:D1Database,bucket:R2Bucket,owner:string,id:string){
     }
     await complete(db,bucket,owner,'finish',id,true);
   }catch(error){
-    const message=error instanceof StudioError?error.message:'Не удалось разделить PDF на листы. Повтори попытку или выбери обработку в браузере.';
+    const message=error instanceof StudioError?error.message:'Не удалось подготовить PDF. Повтори обработку.';
     console.error('PDF processing',error instanceof Error?error.name:'error');
     await db.prepare("UPDATE uploads SET stage='failed',message=?,touched=? WHERE id=? AND owner=? AND stage='processing'").bind(message,Date.now(),id,owner).run();
   }

@@ -1,0 +1,139 @@
+.site {
+  --site-width: min(90vw, 1540px);
+  --site-line: #d5d5d1;
+  --site-quiet: #565652;
+  --site-red: #cf2d16;
+  --site-head: clamp(78px, 6.45vw, 104px);
+  --site-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  padding-top: env(safe-area-inset-top);
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  letter-spacing: -.025em;
+}
+.content { flex: 1; outline: none }
+.head, .footer {
+  width: var(--site-width);
+  margin-inline: auto;
+  min-height: var(--site-head);
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto 1fr;
+  position: relative;
+  z-index: 5;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--site-line);
+  font-size: 1rem;
+  font-weight: 500;
+}
+.skip {
+  position: absolute;
+  z-index: 10;
+  top: 8px;
+  left: 5%;
+  padding: 12px 18px;
+  background: var(--ui-text);
+  color: white;
+  transform: translateY(-160%);
+}
+.skip:focus-visible { transform: translateY(0) }
+.brand, .entry, .actions, .signature, .site nav, .site nav a, .menu summary {
+  display: flex;
+  align-items: center;
+}
+.brand {
+  width: fit-content;
+  gap: .25em;
+  font-weight: 500;
+  font-size: clamp(1.875rem, 2.6vw, 2.75rem);
+  letter-spacing: -.063em;
+  line-height: 1;
+}
+.brand svg { width: 1em; height: auto; color: var(--ui-accent) }
+.actions { gap: 10px; justify-self: end; min-width: 0; max-width: 100% }
+.entry {
+  justify-content: center;
+  gap: 9px;
+  min-height: 45px;
+  border-radius: 14px;
+  background: var(--ui-text);
+  color: white;
+  padding: 0 23px;
+}
+.site nav { gap: clamp(20px, 2.35vw, 42px); line-height: 1.2 }
+.site nav a { min-height: 44px; white-space: nowrap }
+.links a[aria-current] { color: var(--site-red) }
+.menu { display: none }
+.menu summary {
+  min-height: 44px;
+  width: 44px;
+  justify-content: center;
+  list-style: none;
+  background: var(--ui-card);
+  box-shadow: var(--ui-inset);
+  border-radius: 13px;
+}
+.menu summary::-webkit-details-marker { display: none }
+.menu[open] summary svg:first-child, .menu:not([open]) summary svg:last-child { display: none }
+.menu .links {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 5px);
+  width: min(300px, var(--site-width));
+  display: grid;
+  gap: 0;
+  border-radius: 22px;
+  background: var(--ui-card);
+  padding: 8px;
+  box-shadow: var(--ui-popover);
+}
+.menu .links a { padding: 0 15px; min-height: 49px; border-radius: 14px }
+.menu .links a:is(:focus-visible,:hover) { background: var(--ui-well) }
+.footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 30px 0 max(30px,env(safe-area-inset-bottom));
+  border-bottom: none;
+  border-top: 1px solid var(--site-line);
+  font-size: .9375rem;
+  font-weight: 400;
+  z-index: auto;
+}
+.signature { gap: 18px }
+.signature .brand { font-size: 1.8125rem }
+.signature span { color: var(--site-quiet) }
+@media (hover:hover) {
+  .entry:hover { background: var(--site-red) }
+  .site nav a:hover, .brand:hover { color: var(--site-red) }
+}
+@media (max-width:1190px) {
+  .site { --site-width: 92vw }
+}
+@media (max-width:960px) {
+  .head { display: flex; justify-content: space-between }
+  .head > .links { display: none }
+  .menu { display: block }
+  .signature span { display: none }
+}
+@media (max-width:700px) {
+  .site { --site-width: calc(100vw - 38px); --site-head: 69px }
+  .head { gap: 8px; padding-block: 9px; font-size: .9375rem }
+  .brand, .signature .brand { font-size: 1.6875rem }
+  .entry { min-height: 42px; padding-inline: 16px; border-radius: 13px; gap: 6px }
+  .actions { gap: 7px }
+  .footer { display: grid; grid-template-columns: 1fr; padding-top: 26px }
+  .footer nav { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px }
+  .signature span { display: block; font-size: .875rem }
+}
+@media (max-width:420px) {
+  .entry svg { display: none }
+}
+@media (max-width:360px) {
+  .site { --site-width: calc(100vw - 30px) }
+  .brand, .signature .brand { font-size: 1.5rem }
+  .entry { padding-inline: 12px; font-size: .875rem }
+}

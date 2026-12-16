@@ -1,15 +1,15 @@
-// The previously published folios are local, public, read-only WebP assets.
-// Their thumbnails are packed in 4 × 4 sheets for the flatplan and the field.
-export const demoInfo=Object.freeze({version:'fd2fe91',total:125,columns:4,thumb:300,height:424});
+import {demoInfo} from '../lib/main-edition.mjs';
+export {demoInfo};
 
+// The thumbnails are packed in sheets for the flatplan and flight modes.
 function source(){
- const {version,total:count,columns,thumb,height}=demoInfo;
+ const {version,total:count,columns,thumbWidth:thumb,thumbHeight:height}=demoInfo;
  const slots=columns*columns;
  const thumbnails=new Map();
  function decode(name){
   const image=new Image();
   image.decoding='async';
-  image.src='/reader/demo/'+version+'/'+name+'.webp';
+  image.src='demo/'+version+'/'+name+'.webp';
   return image.decode().then(()=>image)
  }
  function atlas(index){
@@ -27,7 +27,7 @@ function source(){
  }
  return {
   count,
-  async size(ix){valid(ix);return {width:1400,height:1980}},
+  async size(ix){valid(ix);return {width:demoInfo.width,height:demoInfo.height}},
   async render(ix,width){
    valid(ix);
    const mini=width<=640;
@@ -44,41 +44,58 @@ function source(){
 }
 
 export function demoPublication(leafSettings){
- const {version,total}=demoInfo;
+ const {version,total,title,author,trim,flight}=demoInfo;
  return {
-  preview:false,id:null,contents,demo:'sdvig',versionId:version,
-  title:'Генеративный дизайн как проектирование пространства возможностей',author:'',
-  settings:leafSettings({view:'orbit',start:98,paper:'silk',bindingType:'open',light:'studio',translucency:15},false,total),
-  source:source(),total,split:false,trim:{w:210,h:297},sheets:Array(total).fill(false),estimated:false
+  preview:false,id:null,contents:demoContents,demo:'sdvig',versionId:version,title,author,
+  settings:leafSettings({view:'orbit',start:flight,paper:'silk',bindingType:'open',light:'studio',translucency:15},false,total),
+  source:source(),total,split:false,trim:{...trim},sheets:Array(total).fill(false),estimated:false
  }
 }
 
-// Chapter coordinates follow the printed index on page 2 of this edition only.
+// The printed numbers predate the extra title spread. Link to the actual folios.
+// Coordinates are in PDF points, measured from the top left of the index page.
+// Two rows have their page number wrapped onto the next block.
 const chapters=[
- [1,'Титул'],[2,'Содержание'],[3,'Введение'],[5,'Материал, источники и структура'],[7,'Что проектируется при генерации'],[9,'Сравнение изменений формы'],[11,'Генеративный дизайн'],[13,'Композиция по правилам'],
- [21,'Алгоритмическая графика'],[30,'Параметры и процедуры'],[41,'Внешние данные'],[49,'Машинное обучение'],
- [59,'Выводы по второй главе'],[60,'Генеративность в типографике'],[61,'Повторение и случайность'],[67,'Параметры букв'],[77,'Модули и текст'],
- [89,'Участие читателя'],[99,'Нейросети и знаки'],[110,'Выводы по третьей главе'],[111,'Итоговые выводы'],[114,'Визуальный итог'],
- [117,'Текстовые источники'],[121,'Источники изображений']
+ [5,'Введение. Концепция исследования',134,96],
+ [7,'Материал, источники и структура',134,136],
+ [9,'Что проектируется при генерации',134,176],
+ [11,'Как сравнивать изменения формы',134,216],
+ [13,'Развитие генеративного дизайна и его визуального языка',254,278],
+ [15,'До компьютера. Композиция по правилам',254,318],
+ [23,'Алгоритмическая графика',254,358],
+ [32,'Параметры и процедуры',254,398],
+ [43,'Внешние данные',254,438],
+ [51,'Машинное обучение',254,478],
+ [61,'Выводы по второй главе',254,518,57],
+ [62,'Генеративность в типографике',366,576],
+ [63,'Правила, повторение и случайные изменения',366,616],
+ [69,'Параметры букв',366,656],
+ [79,'Модули и размещение текста',366,696],
+ [91,'Внешние данные и участие читателя',366,736],
+ [101,'Нейросети и устройство знаков',366,776],
+ [112,'Выводы по третьей главе',110,816,72],
+ [113,'Итоговые выводы',110,889],
+ [116,'Визуальный итог',110,929],
+ [119,'Список текстовых источников',110,969],
+ [123,'Источники изображений',110,1009]
 ];
-function contents(wrap,visible,one){
- const index=visible.indexOf(2);
+export function demoContents(wrap,visible,one){
+ const index=visible.indexOf(demoInfo.contentsPage);
  if(index<0)return;
  const list=document.createElement('nav');
  list.className='demo-toc';
  list.setAttribute('aria-label','Содержание книги');
- for(const [i,[page,title]] of chapters.slice(2).entries()){
-  const [x,start,offset]=i<4?[72,51,0]:i<11?[137,149,4]:i<18?[197,310,11]:[59,479,18];
-  const y=start+(i-offset)*21.6;
+ for(const [page,title,x,y,h=40] of chapters){
   const a=document.createElement('a');
-  a.href=one?'#reading/'+page:'#reading/'+(page-page%2)+'-'+(page-page%2+1);
+  const left=page-page%2;
+  a.href=one?'#reading/'+page:'#reading/'+left+'-'+(left+1);
   a.title=title+' · '+page;
   a.setAttribute('aria-label',a.title);
   a.draggable=false;
-  a.style.left=100*(index+x/432)/visible.length+'%';
-  a.style.top=100*(10+1960*y/605)/1980+'%';
-  a.style.width=100*(408-x)/(432*visible.length)+'%';
-  a.style.height=100*21.5*1960/605/1980+'%';
+  a.style.left=100*(index+x/800)/visible.length+'%';
+  a.style.top=100*y/1120+'%';
+  a.style.width=100*(755-x)/(800*visible.length)+'%';
+  a.style.height=100*h/1120+'%';
   list.append(a)
  }
  wrap.append(list)

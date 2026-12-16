@@ -36,6 +36,7 @@ export const metrics = sqliteTable('metrics', {
 },t=>[primaryKey({columns:[t.versionId,t.page]})]);
 
 export const uploads = sqliteTable('uploads', {
+  multipartId: text('multipart_id'),
   hashes: text('hashes'),
   trim: text('trim'),
   cacheKey: text('cache_key'), stage: text('stage').notNull().default('legacy'),
@@ -52,6 +53,7 @@ export const uploads = sqliteTable('uploads', {
 },t=>[index('pending_by_owner').on(t.owner,t.createdAt)]);
 
 export const parts = sqliteTable('parts', {
+  etag: text('etag'),
   uploadId: text('upload_id').notNull().references(()=>uploads.id,{onDelete:'cascade'}),
   name: text('name').notNull(),
   bytes: integer('bytes').notNull(),

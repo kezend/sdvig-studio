@@ -1,7 +1,7 @@
 import {trimOf,autoSplit} from './format.mjs';
 import type { Book } from "./studio"
 
-import {MiB as MB,maxPDF,maxSheets,fingerprints,validHashes} from './upload-plan.mjs'
+import {MiB as MB,browserSheets,maxPDF,maxSheets,versionAssets,checksum,fingerprints,validHashes} from './upload-plan.mjs'
 export const MAX_MB = maxPDF / MB
 export const MAX_SHEETS = maxSheets
 
@@ -12,8 +12,8 @@ type Pdf = {
   render(index: number, longestEdge: number, options: { signal: AbortSignal; previewOnly: true }): Promise<{ canvas: HTMLCanvasElement }>
   close(): Promise<void>
 }
-type Engine = { open(bytes: Uint8Array): Promise<Pdf> }
-export type Source = { hashes?:string[]; cover?:Blob; cacheKey?:string; pdf: Pdf; file: File; sheets: SheetSize[] }
+type Engine = { open(bytes: Uint8Array, options?:{takeOwnership:boolean}): Promise<Pdf> }
+export type Source = { digest?:string; hashes?:string[]; cover?:Blob; cacheKey?:string; pdf: Pdf; file: File; sheets: SheetSize[] }
 export type Progress = { phase: "pdf" | "sheets" | "finish" | "hash"; percent: number; sheet?: number }
 
 let loading: Promise<Engine> | undefined
@@ -36,7 +36,7 @@ function loadEngine(): Promise<Engine> {
   return loading
 }
 
-export async function inspect(file: File, signal: AbortSignal): Promise<Source> {
+export async function inspect(file: File, signal: AbortSignal, identify = false): Promise<Source> {
   if (!file.size) throw new Error("Файл пуст. Выбери другой PDF.")
   if (file.size > MAX_MB * MB) throw new Error("Размер PDF превышает " + MAX_MB + " МБ. Сожми его и попробуй снова.")
   if (!(await file.slice(0, 1024).text()).includes("%PDF-")) throw new Error("Выбери книгу в формате PDF.")
@@ -46,7 +46,9 @@ export async function inspect(file: File, signal: AbortSignal): Promise<Source> 
   signal.throwIfAborted()
   const bytes = new Uint8Array(await file.arrayBuffer())
   signal.throwIfAborted()
-  const pdf = await engine.open(bytes).catch(error => {
+  const digest = identify ? await checksum(bytes) : undefined
+  signal.throwIfAborted()
+  const pdf = await engine.open(bytes,{takeOwnership:true}).catch(error => {
     if (error?.message?.includes("паролем")) throw new Error("Сохрани копию PDF без пароля и загрузи её.")
     throw new Error("Не удалось прочитать PDF. Открой его на компьютере и проверь, все ли страницы доступны.")
   })
@@ -65,7 +67,7 @@ export async function inspect(file: File, signal: AbortSignal): Promise<Source> 
       const {canvas}=await pdf.render(i,180,{signal,previewOnly:true}).catch(()=>{throw new Error('Не удалось отрисовать лист '+(i+1)+'. Проверь экспорт PDF.')})
       canvas.width=canvas.height=1
     }
-    return { pdf, file, sheets }
+    return { pdf, file, sheets, digest }
   } catch (error) {
     await pdf.close().catch(() => {})
     throw error
@@ -89,16 +91,39 @@ function encode(canvas: HTMLCanvasElement, type: string, quality: number) {
   })
 }
 
-async function compress(canvas: HTMLCanvasElement, quality: number) {
+// Size the derived images separately from the original PDF. Keep the
+// original dimensions where possible and re-encode only oversized sheets.
+export async function compress(canvas: HTMLCanvasElement, quality: number, budget=10*MB) {
+  const limit=Math.min(10*MB,Math.floor(budget))
   // Safari can return a PNG when encoding WebP is unavailable.
   let image = await encode(canvas, "image/webp", quality).catch(() => null)
   if (image?.type !== "image/webp") image = await encode(canvas, "image/jpeg", quality)
-  if (image.size > 10 * MB) image = await encode(canvas, image.type, .8)
-  if (image.size > 10 * MB) throw new Error("Изображение слишком большое. Сожми PDF и повтори загрузку.")
-  return image
+  for(const q of [.82,.7]){
+    if(image.size<=limit)return image
+    image=await encode(canvas,image.type,q)
+  }
+  if(image.size<=limit)return image
+  const smaller=document.createElement("canvas")
+  try {
+    let scale=1
+    for(let attempt=0;attempt<4;attempt++){
+      scale*=Math.min(.9,.94*Math.sqrt(limit/image.size))
+      smaller.width=Math.max(1,Math.floor(canvas.width*scale))
+      smaller.height=Math.max(1,Math.floor(canvas.height*scale))
+      const ctx=smaller.getContext("2d")
+      if(!ctx)break
+      ctx.imageSmoothingQuality="high"
+      ctx.drawImage(canvas,0,0,smaller.width,smaller.height)
+      image=await encode(smaller,image.type,.78)
+      if(image.size<=limit)return image
+    }
+  } finally {
+    smaller.width=smaller.height=1
+  }
+  throw new Error("Не удалось подготовить изображение листа. Уменьши разрешение изображений в PDF.")
 }
 
-async function renderSheet(source: Source, index: number, pair: boolean, signal: AbortSignal) {
+async function renderSheet(source: Source, index: number, pair: boolean, signal: AbortSignal, budget: number) {
   const { width, height } = source.sheets[index]
   // PDFEngine sizes by longest edge. Preserve the sheet as a whole even
   // if the reader will display its two halves as separate folios.
@@ -115,7 +140,9 @@ async function renderSheet(source: Source, index: number, pair: boolean, signal:
     ctx.imageSmoothingQuality = "high"
     ctx.drawImage(canvas, 0, 0, thumbnail.width, thumbnail.height)
     signal.throwIfAborted()
-    const [hd, mini] = await Promise.all([compress(canvas, .94), compress(thumbnail, .86)])
+    const mini=await compress(thumbnail,.86,budget/5)
+    signal.throwIfAborted()
+    const hd=await compress(canvas,.94,budget-mini.size)
     return { hd, mini }
   } finally {
     canvas.width = canvas.height = thumbnail.width = thumbnail.height = 1
@@ -174,6 +201,55 @@ async function transfer(query: string, body: Blob, signal: AbortSignal, progress
   }
 }
 
+// Only one HD canvas and the preceding pair of requests may stay live.
+// Both ordinary browser uploads and large, resumable PDFs use this path.
+async function sendSheets(source: Source, split: boolean[], query: string, signal: AbortSignal,
+  onProgress: (progress: Progress) => void, start: number) {
+  const { sheets } = source
+  let remaining=versionAssets
+  let previous: Promise<PromiseSettledResult<void>[]> | undefined
+  const waitForPrevious = async () => {
+    if (!previous) return
+    for (const result of await previous) {
+      if (result.status === "rejected") throw result.reason
+    }
+  }
+  try {
+    for (let i = 0; i < sheets.length; i++) {
+      signal.throwIfAborted()
+      const sheet = i + 1
+      onProgress({ phase: "sheets", sheet, percent: start + Math.floor((98 - start) * i / sheets.length) })
+      // Unused capacity from lighter pages carries forward to later ones.
+      const budget=remaining/(sheets.length-i)
+      const { hd, mini } = await renderSheet(source, i, split[i], signal, budget).catch(error => {
+        signal.throwIfAborted()
+        if (error instanceof Error && /[А-яЁё]/.test(error.message)) throw error
+        throw new Error("Не удалось подготовить лист " + sheet + ". Проверь его в PDF и повтори загрузку.")
+      })
+      remaining-=hd.size+mini.size
+      await waitForPrevious()
+      const suffix = "&index=" + sheet
+      previous = Promise.allSettled([
+        transfer(query + "hd" + suffix, hd, signal),
+        transfer(query + "mini" + suffix, mini, signal),
+      ])
+    }
+    await waitForPrevious()
+  } finally {
+    // Drain any in-flight writes before a failed upload is cancelled.
+    await previous
+  }
+}
+
+async function finishUpload<T>(uploadId:string) {
+  const finish = () => post<T>("finish", { uploadId })
+  // finish is idempotent by upload ID, including a lost success response.
+  return finish().catch(error => {
+    if (!(error instanceof RetryableError)) throw error
+    return finish()
+  })
+}
+
 export async function upload(
   source: Source, bookId: string | undefined, title: string, split: boolean[], signal: AbortSignal,
   onProgress: (progress: Progress) => void,
@@ -183,45 +259,14 @@ export async function upload(
   // Finish begin even after a cancel so its provisional upload can be removed.
   const { uploadId } = await post<{ uploadId: string }>("begin", { bookId, title, count: sheets.length, split, trim:trimOf(sheets,split), bytes: file.size })
   const query = "uploadId=" + encodeURIComponent(uploadId) + "&kind="
-  let previous: Promise<PromiseSettledResult<void>[]> | undefined
-  const waitForPrevious = async () => {
-    if (!previous) return
-    for (const result of await previous) {
-      if (result.status === "rejected") throw result.reason
-    }
-  }
   try {
     await transfer(query + "pdf", file, signal, n => onProgress({ phase: "pdf", percent: Math.round(n * 20) }))
-    for (let i = 0; i < sheets.length; i++) {
-      signal.throwIfAborted()
-      const sheet = i + 1
-      onProgress({ phase: "sheets", sheet, percent: 20 + Math.floor(78 * i / sheets.length) })
-      // Prepare one sheet while the previous pair is in transit. At most
-      // one HD canvas and two outgoing requests stay live at a time.
-      const { hd, mini } = await renderSheet(source, i, split[i], signal).catch(error => {
-        signal.throwIfAborted()
-        if (error instanceof Error && /[А-яЁё]/.test(error.message)) throw error
-        throw new Error("Не удалось подготовить лист " + sheet + ". Проверь его в PDF и повтори загрузку.")
-      })
-      await waitForPrevious()
-      const suffix = "&index=" + sheet
-      previous = Promise.allSettled([
-        transfer(query + "hd" + suffix, hd, signal),
-        transfer(query + "mini" + suffix, mini, signal),
-      ])
-    }
-    await waitForPrevious()
+    await sendSheets(source,split,query,signal,onProgress,20)
     signal.throwIfAborted()
     onProgress({ phase: "finish", percent: 99 })
-    const finish = () => post<{ book: Book }>("finish", { uploadId })
-    // finish is idempotent by upload ID, including a lost success response.
-    const { book } = await finish().catch(error => {
-      if (!(error instanceof RetryableError)) throw error
-      return finish()
-    })
+    const { book } = await finishUpload<{book:Book}>(uploadId)
     return book
   } catch (error) {
-    await previous
     void post("cancel", { uploadId }).catch(() => {})
     throw error
   }
@@ -235,7 +280,7 @@ async function renderCover(pdf:Pdf,signal:AbortSignal){
 export async function prepare(source:Source,signal:AbortSignal){
   const {stash,warmWorker}=await import('./queue');
   void warmWorker();
-  source.cover=await renderCover(source.pdf,signal);
+  if(!browserSheets(source.file.size))source.cover=await renderCover(source.pdf,signal);
   const id=crypto.randomUUID();
   try{await stash(id,source.file,source.cover);source.cacheKey=id}catch{ /* transfer directly */ }
 }
@@ -249,7 +294,7 @@ export async function resumeFrom(job:ResumeSource,file:File,signal:AbortSignal){
   let cover:Blob|undefined;
   if(!job.cover){
     const engine=await loadEngine();
-    const pdf=await engine.open(new Uint8Array(await file.arrayBuffer()));
+    const pdf=await engine.open(new Uint8Array(await file.arrayBuffer()),{takeOwnership:true});
     try{cover=await renderCover(pdf,signal)}
     finally{await pdf.close().catch(()=>{})}
   }
@@ -272,13 +317,26 @@ export async function backgroundUpload(
 ){
   const {file,sheets,cacheKey,cover}=source;
   signal.throwIfAborted();
-  if(!cover)throw Error('Не удалось прочитать обложку. Отключи обработку на сервере и попробуй снова.');
-  onProgress({phase:"hash",percent:35});
+  const large=browserSheets(file.size);
+  if(!large&&!cover)throw Error('Не удалось прочитать обложку. Отключи обработку на сервере и попробуй снова.');
+  onProgress({phase:"hash",percent:large?1:35});
   const {continueUpload}=await import('./queue');
   source.hashes??=await fingerprints(file,signal,null);
   signal.throwIfAborted();
-  onProgress({phase:"finish",percent:80});
+  if(!large)onProgress({phase:"finish",percent:80});
   const {uploadId}=await post<{uploadId:string}>("begin",{bookId,title,count:sheets.length,split,trim:trimOf(sheets,split),bytes:file.size,background:true,cacheKey,hashes:source.hashes});
+  if(large){
+    try{
+      const query="uploadId="+encodeURIComponent(uploadId)+"&kind=";
+      await sendSheets(source,split,query,signal,onProgress,5);
+      signal.throwIfAborted();
+      onProgress({phase:"finish",percent:99});
+      await finishUpload<{uploadId:string}>(uploadId);
+    }catch(error){
+      await post("cancel",{uploadId}).catch(()=>{});
+      throw error
+    }
+  }
   source.cacheKey=undefined; // The queue now owns cleanup.
   // Never cancel a confirmed server session for a transient network error.
   // The job tray permits reattaching the PDF even without local storage.

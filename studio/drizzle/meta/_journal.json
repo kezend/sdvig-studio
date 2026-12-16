@@ -43,6 +43,13 @@
       "when": 1797292387767,
       "tag": "0005_petite_sunfire",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797348537648,
+      "tag": "0006_orange_bromley",
+      "breakpoints": true
     }
   ]
 }

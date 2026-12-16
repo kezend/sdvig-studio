@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {checksum,fingerprints,missingChunks,quotaAvailable,validHashes,chunkSize} from './upload-plan.mjs';
+import {checksum,fingerprints,missingChunks,quotaAvailable,validHashes,chunkSize,maxPDF,MiB,browserSheets,maxSheets} from './upload-plan.mjs';
 
 test('hash plan includes each full chunk and the short final part',async()=>{
  const signal=new AbortController().signal;
@@ -33,3 +33,19 @@ test('pending uploads reserve quota and overage never returns negative free spac
  assert.equal(quotaAvailable(100,60,55),0)
 });
 
+
+test('400 MiB inclusive, 80 parts, browser sheets above the old server threshold',async()=>{
+ assert.equal(maxPDF,400*1024*1024);
+ assert.equal(maxSheets,300);
+ assert.equal(browserSheets(80*MiB),false);
+ assert.equal(browserSheets(80*MiB+1),true);
+ assert.equal(browserSheets(maxPDF),true);
+ const chunk=new Blob([new Uint8Array(chunkSize)]);
+ const file=new Blob(Array(80).fill(chunk));
+ assert.equal(file.size,maxPDF);
+ const plan=await fingerprints(file,new AbortController().signal);
+ assert.equal(plan.length,80);
+ assert.ok(validHashes(plan,maxPDF));
+ assert.deepEqual(missingChunks(maxPDF,plan.map((_,i)=>i).slice(0,79)),[79]);
+ await assert.rejects(fingerprints(new Blob([file,'x']),new AbortController().signal),/400 МБ/);
+});

@@ -1,28 +1,12 @@
 import QRCode from '../vendor/reader-qr.mjs';
 
-export type Player={page?:number;stage?:'studio'|'reading'|'flight'|'show';aspect?:'book'|'square'|'wide'|'tall';hideMenu?:boolean};
-const formats={book:'420/297',square:'1/1',wide:'16/9',tall:'3/4'};
+import {playerLinks} from './embed.mjs';
+export type Player={page?:number;stage?:'studio'|'reading'|'flight'|'show'|'binding';aspect?:'book'|'square'|'wide'|'tall'|'story';hideMenu?:boolean;skin?:string;accent?:string;flight?:string};
 
 // A guest URL uses its own token. Neither the regular publication token nor
 // password credentials are needed in the QR, clipboard, or iframe.
 export function publicationLinks(origin:string,token:string,player:Player={}) {
-  const page=player.page||1;
-  const route=player.stage==='show'?'#flight/'+page+'?view=show':
-    player.stage==='reading'?'#reading/spread/'+page:
-    player.stage?'#'+player.stage+'/'+page:player.page?'#studio/'+page:'';
-  const base=origin+'/reader/index.html?'+new URLSearchParams({id:token});
-  const url=base+route;
-  const src=base+'&amp;embed=1'+(player.hideMenu?'&amp;menu=0':'')+route;
-  const ratio=formats[player.aspect||'book'];
-  const embed=[
-    '<iframe',
-    '  src="'+src+'"',
-    '  title="Книга в «Сдвиге»"',
-    '  style="display:block;width:100%;height:auto;aspect-ratio:'+ratio+';border:0"',
-    '  loading="lazy" referrerpolicy="no-referrer" allowfullscreen>',
-    '</iframe>',
-  ].join('\n');
-  return {url,embed};
+  return playerLinks(origin+'/reader/index.html?'+new URLSearchParams({id:token}),player)
 }
 
 // Encode the URL locally. The quiet zone survives copying to a print layout.

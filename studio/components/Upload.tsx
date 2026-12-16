@@ -1,13 +1,14 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
-import { ArrowRight, ArrowUpFromLine, BookOpen, ChevronDown, ChevronLeft, ChevronRight, File, FileText, X } from "lucide-react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
+import { HardDrive, UploadCloud, BookOpen, ChevronDown, ChevronLeft, ChevronRight, File, FileText, X } from "lucide-react"
+import {browserSheets,chunkSize,MiB} from '../lib/upload-plan.mjs';
 import {trimOf,trimLabel} from '../lib/format.mjs';
 import type { Book } from "../lib/studio"
 import { prepare, discard, backgroundUpload, inspect, layoutFor, MAX_MB, MAX_SHEETS, upload, type Layout, type Progress, type Source } from "../lib/upload"
 import css from "./Upload.module.css"
 
-type Props = { book: Book | null; onDone: (book: Book) => void; onQueued:(id:string)=>void; onClose: () => void }
+type Props = { files?:File[]; interrupted?:boolean; book: Book | null; onDone: (book: Book) => void; onQueued:(id:string)=>void; onClose: () => void }
 
 function Sheet({ source, index, pair }: { source: Source; index: number; pair: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -45,6 +46,7 @@ function pages(n: number) {
 }
 
 function formatSize(bytes: number) {
+  if(bytes===1024**3)return "1 ГБ"
   return bytes < 1024 * 1024 ? Math.ceil(bytes / 1024) + " КБ"
     : (bytes / (1024 * 1024)).toLocaleString("ru-RU", { maximumFractionDigits: 1 }) + " МБ"
 }
@@ -54,7 +56,7 @@ function message(error: unknown) {
     : "Не удалось обработать книгу. Проверь PDF и подключение к интернету."
 }
 
-export default function Upload({ book, onDone, onClose, onQueued }: Props) {
+export default function Upload({ files, interrupted, book, onDone, onClose, onQueued }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const job = useRef<AbortController | null>(null)
@@ -63,7 +65,7 @@ export default function Upload({ book, onDone, onClose, onQueued }: Props) {
   const [dragging, setDragging] = useState(false)
   const [reading, setReading] = useState(false)
   const [progress, setProgress] = useState<Progress | null>(null)
-  const [error, setError] = useState("")
+  const [error, setError] = useState(interrupted ? "Браузер прервал передачу из другой вкладки. Выберите тот же PDF здесь." : "")
   const [title, setTitle] = useState("")
   const [background,setBackground]=useState(true)
   const [quota,setQuota]=useState<{bytes:number;available:number;reserved:number}|null>(null)
@@ -96,7 +98,15 @@ export default function Upload({ book, onDone, onClose, onQueued }: Props) {
     }
   }, [])
 
-  const free=quota&&<p className={css.hint}>Оригиналы PDF · свободно {formatSize(quota.available)} из {formatSize(quota.bytes)}{quota.reserved>0?' · в очереди '+formatSize(quota.reserved):''}</p>
+  const insufficient=!!(quota&&source&&source.file.size>quota.available)
+  const free=quota&&<div className={css.storage}>
+    <div><HardDrive size={16}/>Свободно {formatSize(quota.available)} из {formatSize(quota.bytes)}
+      {quota.reserved>0&&<span>В очереди {formatSize(quota.reserved)}</span>}
+    </div>
+    <meter min={0} max={quota.bytes} value={quota.bytes-quota.available} aria-label="Занято места для PDF" />
+  </div>
+  const large = !!source && browserSheets(source.file.size)
+  const queued = large || background
   const uploading = Boolean(progress)
   useEffect(() => {
     if (!uploading) return
@@ -144,14 +154,24 @@ export default function Upload({ book, onDone, onClose, onQueued }: Props) {
     }
   }
 
+  const importFiles = useEffectEvent((dropped: File[]) => {
+    if(dropped.length>1){ setError("Загружай по одной книге за раз.");return }
+    void selectFile(dropped[0])
+  })
+  useEffect(()=>{
+    if(!files?.length)return
+    const id=requestAnimationFrame(()=>importFiles(files))
+    return ()=>cancelAnimationFrame(id)
+  },[files])
+
   async function submit() {
-    if (!source || progress || !title.trim()) return
+    if (!source || progress || !title.trim() || insufficient) return
     const controller = new AbortController()
     job.current = controller
     setProgress({ phase: "pdf", percent: 0 })
     setError("")
     try {
-      if(background){
+      if(queued){
         const id=await backgroundUpload(source,book?.id,title.trim(),split,controller.signal,setProgress)
         onQueued(id)
         return
@@ -213,29 +233,30 @@ export default function Upload({ book, onDone, onClose, onQueued }: Props) {
 
     {busy ? <div className={css.busy}>
       <div className={css.fileName}>{reading ? "Проверяем формат PDF" : source?.file.name}</div>
+      {progress && large && <p className={css.hint}>Оставь вкладку открытой до окончания подготовки листов.</p>}
       <div className={css.meter} role="progressbar" aria-label="Загрузка книги" aria-valuenow={progress?.percent}>
         <span className={reading ? css.pulse : undefined} style={{ width: progress ? progress.percent + "%" : "36%" }} />
       </div>
       <div className={css.progress}>
         <span aria-live="polite">{!progress ? "Определяем размеры листов…" :
-          background ? (progress.phase==="finish"?"Сохраняем для фоновой загрузки…":progress.phase==="hash"?"Проверяем части PDF…":"Готовим обложку…") :
-            progress.phase === "pdf" ? "Загружаем оригинал" :
-            progress.phase === "sheets" ? "Готовим лист " + progress.sheet + " из " + split.length :
-              "Сохраняем книгу"}</span>
-        {progress && !background && <span>{progress.percent}%</span>}
+          progress.phase === "sheets" ? "Готовим лист " + progress.sheet + " из " + split.length :
+          progress.phase === "hash" ? "Проверяем части PDF…" :
+          progress.phase === "finish" ? (queued ? "Ставим PDF в очередь…" : "Сохраняем книгу") :
+          queued ? "Подготавливаем PDF…" : "Загружаем оригинал"}</span>
+        {progress && (large || !queued) && <span>{progress.percent}%</span>}
       </div>
       <button className={css.secondary} onClick={close} disabled={progress?.phase === "finish"}>Отменить</button>
     </div> : !source ? <>
       {book && <p className={css.note}>Замени PDF книги «{book.title}». Предыдущая версия останется в истории.</p>}
       <button type="button" className={css.drop} onClick={() => fileInput.current?.click()}>
         <span className={css.pages} aria-hidden="true">
-          <span /><span /><span><ArrowUpFromLine size={30} strokeWidth={1.6} /></span>
+          <span /><span /><span>PDF<svg width="23" height="20" viewBox="0 0 37 32" fill="currentColor"><path d="M12 0H37V6.5H12zM8 8.5H33V15H8zM4 17H29V23.5H4zM0 25.5H25V32H0z"/></svg></span>
         </span>
         <strong>{dragging ? "Отпусти файл" : "Перетащи PDF сюда"}</strong>
         <span className={css.hint}>До {MAX_MB} МБ и {MAX_SHEETS} листов</span>
-        <span className={css.choose}>Выбрать файл</span>
+        <span className={css.choose}><UploadCloud size={19}/>Выбрать файл</span>
       </button>
-      <p className={css.note}>Подойдут отдельные страницы и готовые развороты. Перед загрузкой можно проверить каждый лист.</p>
+      <p className={css.note}>Подойдут отдельные страницы и готовые развороты. На следующем шаге можно проверить сгибы.</p>
       {free}
     </> : <form onSubmit={event => { event.preventDefault(); void submit() }}>
       <div className={css.grid}>
@@ -281,12 +302,16 @@ export default function Upload({ book, onDone, onClose, onQueued }: Props) {
           <div className={css.summary} aria-live="polite"><span>{pages(total)}</span> <strong>{trimLabel(trim)}</strong></div>
         </div>
       </div>
-      {quota&&source.file.size>quota.available?<p className={css.error} role="alert">Недостаточно места. Доступно {formatSize(quota.available)}. Выбери файл меньшего размера или отмени ненужные загрузки.</p>:free}
-      <label className={css.bg}><input type="checkbox" checked={background} onChange={event=>setBackground(event.target.checked)}/>Обработать PDF на сервере</label>
-      <p className={css.hint}>{background?'После передачи файла вкладку можно закрыть. Если связь оборвётся, в течение суток можно продолжить с другого устройства, выбрав тот же PDF.':'Браузер подготовит изображения всех листов. До 320 МБ на версию. Оставь вкладку открытой до завершения.'}</p>
+      <div className={css.processing}>
+      {quota&&insufficient?<p className={css.error} role="alert">Недостаточно места. Доступно {formatSize(quota.available)}. Выбери файл меньшего размера или отмени ненужные загрузки.</p>:free}
+      {large ? <p className={css.hint}>Оставь вкладку открытой, пока браузер готовит листы. Затем оригинал загрузится частями по {chunkSize/MiB} МБ. При обрыве связи передачу можно продолжить в течение суток.</p> : <>
+        <label className={css.bg}><input type="checkbox" checked={background} onChange={event=>setBackground(event.target.checked)}/>Обработать PDF на сервере</label>
+        <p className={css.hint}>{background?'Когда файл передан, вкладку можно закрыть. Если связь прервётся, выбери тот же PDF в течение суток, чтобы продолжить.':'Браузер подготовит изображения всех листов. До 320 МБ на версию. Оставь вкладку открытой до завершения.'}</p>
+      </>}
+      </div>
       <footer className={css.footer}>
         <p className={css.hint}>{book?.token ? "По ссылке останется прежняя версия до повторной публикации." : "Книга сохранится как черновик."}</p>
-        <button type="submit" className={css.primary} disabled={!title.trim()}>{book ? "Загрузить версию" : "Создать книгу"}<ArrowRight size={18} /></button>
+        <button type="submit" className={css.primary} disabled={!title.trim()||insufficient}><BookOpen size={18}/>{book ? "Загрузить версию" : "Создать книгу"}</button>
       </footer>
     </form>}
     {error && <p className={css.error} role="alert">{error}</p>}

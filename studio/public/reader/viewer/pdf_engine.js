@@ -1084,8 +1084,10 @@ function textRegions(content, viewport, Util) {
   return lines.sort((a,b) => a.y-b.y || a.x-b.x);
 }
 
-async function openPDF(input) {
-  const raw = input instanceof Uint8Array ? new Uint8Array(input) : new Uint8Array(input).slice();
+async function openPDF(input, {takeOwnership=false}={}) {
+  // Studio has already finished reading this buffer. PDF.js can transfer
+  // the bytes to its worker without retaining a second full-size copy.
+  const raw = input instanceof Uint8Array ? (takeOwnership ? input : new Uint8Array(input)) : new Uint8Array(input).slice();
   if (!raw.length) throw new Error('PDF пуст');
   const pdfjs = await loadPDFEngine();
   const task = pdfjs.getDocument({

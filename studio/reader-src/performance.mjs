@@ -26,7 +26,7 @@ export function releaseLens(zoom,progress){
  return {zoom:value,pan:t*value/zoom}
 }
 export function timeline(reduced=false){
- let target='wave',clock=0,travel=0,expanded=0,closing=0,goal='book',moving=!reduced;
+ let age=0,previousAge=0,target='wave',clock=0,travel=0,expanded=0,closing=0,goal='book',moving=!reduced;
  let mix=1,weights=formations.map(name=>Number(name===target)),from=weights,frozen=false;
  return {
   get target(){return target},
@@ -37,10 +37,14 @@ export function timeline(reduced=false){
   get running(){return frozen?false:goal==='closed'?closing<1:goal==='out'?
    closing>0||expanded<1||mix<1||moving:expanded>0||closing>0},
   pause(){moving=!moving;frozen=!moving&&goal==='out'},
+  relaunch(){previousAge=age=0;moving=true;frozen=false},
   show(key,resume=null){
    const index=formations.indexOf(key);
    if(index===-1)return;
    frozen=false;
+   if(key!==target||goal!=='out'){
+    previousAge=age+previousAge*(1-ease(mix));age=0
+   }
    if(key!==target){
     from=weights.slice();mix=expanded>0&&!reduced?0:1;target=key;
     if(mix===1)weights=formations.map(name=>Number(name===key))
@@ -48,7 +52,7 @@ export function timeline(reduced=false){
    if(goal!=='out')moving=!reduced;
    goal='out';
    if(resume){
-    clock=resume.clock;
+    clock=resume.clock;age=resume.age??0;previousAge=0;
     travel=key==='tunnel'?resume.travel:0;
     moving=resume.moving
    }
@@ -67,7 +71,7 @@ export function timeline(reduced=false){
    if(reduced){expanded=0;closing=close?1:0}
   },
   reset(){
-   expanded=closing=clock=travel=0;goal='book';mix=1;frozen=false;
+   previousAge=age=expanded=closing=clock=travel=0;goal='book';mix=1;frozen=false;
    weights=formations.map(name=>Number(name===target))
   },
   tick(ms){
@@ -82,12 +86,12 @@ export function timeline(reduced=false){
     weights=from.map((w,i)=>w+(Number(formations[i]===target)-w)*t)
    }
    if(moving&&expanded>0){
-    clock+=ms/1000;
+    clock+=ms/1000;age+=ms/1000;
     travel+=ms/1000*ease((weights[1]-.7)/.3)*ease((expanded-.7)/.3)
    }
    if(!expanded||!weights[1]&&target!=='tunnel')travel=0;
    if(!expanded&&goal!=='out'){clock=0;mix=1;weights=formations.map(name=>Number(name===target))}
-   return {expanded,clock,travel,weights,shut:ease(closing/.52),dark:ease((closing-.67)/.33)}
+   return {expanded,clock,age:age+previousAge*(1-ease(mix)),travel,weights,shut:ease(closing/.52),dark:ease((closing-.67)/.33)}
   }
  }
 }

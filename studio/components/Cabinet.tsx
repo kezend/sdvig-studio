@@ -1,17 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
-  ArrowUpRight, ChartColumn, Gauge, Check, ChevronDown, Ellipsis, LogOut,
+  BookOpen, LayoutGrid, ArrowDownWideNarrow, List, ChartColumn, Gauge, Check, ChevronDown, Ellipsis, LogOut, Globe2, FilePenLine, Users, X,
   Pencil, Search, Share2, Trash2, Upload,
 } from "lucide-react";
 import { DropdownMenu as Menu } from "radix-ui";
 import type { Book } from "../lib/studio";
+import Site, { demoSpread } from "./Site";
+import { maxPDF, maxSheets, MiB } from "@/lib/upload-plan.mjs";
 import s from "./Cabinet.module.css";
 
 type Session = {
-  user: { name: string; admin?: boolean } | null;
-  signInUrl: string;
+  user: { name: string; admin?: boolean };
   signOutUrl?: string;
 };
 
@@ -22,17 +23,18 @@ type Actions = {
   onDelete?: (book: Book) => void;
 };
 
-type Props = Session & Actions & { books: Book[]; onUpload: () => void };
-const example = "/reader/index.html?demo=sdvig#flight/98";
-const photos = [
-  { src: "/demo/spread.jpg", label: "Разворот", alt: "Разворот исследования о генеративном дизайне с приподнятой страницей" },
-  { src: "/demo/binding.jpg", label: "Переплёт", alt: "Открытый переплёт книги с красной нитью" },
-];
+export type LibraryOptions = { query: string; filter: string; sort: Sort };
+type Props = Session & Actions & {
+  books: Book[];
+  onUpload: (files?: File[]) => void;
+  options: LibraryOptions;
+  setOptions: (next: LibraryOptions) => void;
+};
+const updatedDate = new Intl.DateTimeFormat("ru-RU", {day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
 const sortLabels = { recent: "По изменению", newest: "По дате создания", title: "По названию" };
 type Sort = keyof typeof sortLabels;
 
-function Account({ user, signInUrl, signOutUrl }: Session) {
-  if (!user) return <a className={s.signIn} href="/login" target="_top">Войти</a>;
+function Account({ user, signOutUrl }: Session) {
   const name = user.name.trim() || "Автор";
   const initials = name.split("@")[0].split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
   const identity = <>
@@ -61,48 +63,27 @@ function Account({ user, signInUrl, signOutUrl }: Session) {
   </Menu.Root>;
 }
 
-function Example() {
-  const [active, setActive] = useState(0);
-  const target=active===1?'/reader/index.html?demo=sdvig#binding/seam?page=98':example;
-  return <figure className={s.example}>
-    <a className={s.photo} href={target} target="_blank" rel="noopener noreferrer"
-       aria-label="Листать книгу о генеративном дизайне в 3D, откроется новая вкладка">
-      {photos.map(({ src, alt }, i) => (
-        // Both views are also shown as thumbnails. Keep a single static URL per photo.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img key={src} src={src} alt={alt} width={2240} height={1400}
-             fetchPriority={i === 0 ? "high" : "low"} aria-hidden={active !== i} />
-      ))}
-      <span className={s.read}>Листать в 3D <ArrowUpRight size={18} /></span>
-    </a>
-    <figcaption className={s.caption}>
-      <a href={target} target="_blank" rel="noopener noreferrer">
-        Генеративный дизайн как&nbsp;проектирование пространства возможностей
-      </a>
-      <div role="group" aria-label="Фотографии книги" className={s.thumbs}>
-        {photos.map(({ src, label }, i) => (
-          <button key={src} type="button" aria-label={label} title={label}
-                  aria-pressed={i === active} onClick={() => setActive(i)}>
-            <span style={{ backgroundImage: "url(" + src + ")" }} />
-          </button>
-        ))}
-      </div>
-    </figcaption>
-  </figure>;
+function UploadButton({onUpload,size}: Pick<Props, "onUpload"> & {size:number}) {
+  return <button className={s.primary} type="submit" form="studio-entry" name="upload" value="1"
+    onClick={event => {event.preventDefault();onUpload();}}>
+    <Upload size={size} />Загрузить PDF
+  </button>;
 }
 
-function Introduction({ user, signInUrl, onUpload }: Pick<Props, "user" | "signInUrl" | "onUpload">) {
-  return <div className={s.intro}>
-    <div className={s.copy}>
-      <h1>Из PDF<br />в <span>3D</span>-книгу</h1>
-      <p>Выберите бумагу, настройте свет и&nbsp;переплёт. Поделитесь ссылкой или&nbsp;встройте книгу на&nbsp;сайт.</p>
-      {user
-        ? <button className={s.primary} type="button" onClick={onUpload}><Upload size={20} />Загрузить PDF</button>
-        : <a className={s.primary} href={signInUrl} target="_top"><Upload size={20} />Войти и загрузить PDF</a>}
-      <small>{user ? "Доступ к черновику выдаёте вы" : "По почте или через ChatGPT"}</small>
+function EmptyLibrary({onUpload}: Pick<Props, "onUpload">) {
+  return <main className={s.empty}>
+    <div>
+      <h1>Мои книги</h1>
+      <p>Перетащите сюда свой первый PDF или выберите файл на устройстве. Книга сохранится в черновиках.</p>
+      <UploadButton onUpload={onUpload} size={19} />
+      <span>До {maxPDF / MiB} МБ и {maxSheets} листов</span>
     </div>
-    <Example />
-  </div>;
+    <a href={demoSpread} target="_blank" rel="noopener noreferrer">
+      <img src="/demo/open-book.webp" srcSet="/demo/open-book-960.webp 960w, /demo/open-book.webp 1770w"
+        sizes="(max-width: 700px) 90vw, (max-width: 1400px) 45vw, 640px" width="1770" height="1420" alt="Книга о генеративном дизайне"/>
+      <span><BookOpen size={18}/>Листать пример</span>
+    </a>
+  </main>;
 }
 
 function BookCover({ book }: { book: Book }) {
@@ -117,20 +98,34 @@ function BookCover({ book }: { book: Book }) {
 function Edition({ book, onOpen, onShare, onStats, onDelete }: Actions & { book: Book }) {
   const published = Boolean(book.token);
   const label = book.role ? book.role==='editor'?'Вы редактор':'Вы рецензент' : published ? (book.dirty ? "Есть правки" : "Опубликована") : "Черновик";
-  return <article className={s.edition}>
-    <button className={s.open} type="button" onClick={() => onOpen(book)} aria-label={"Открыть · " + book.title}>
+  const StateIcon = book.role ? Users : published && !book.dirty ? Globe2 : FilePenLine;
+  const updated = updatedDate.format(book.updatedAt);
+  return <article className={s.edition} style={{'--binding':book.settings.binding} as CSSProperties}>
+    <button className={s.open} type="submit" form="studio-entry" name="edit" value={book.id}
+      onClick={event => {event.preventDefault();onOpen(book);}} aria-label={"Открыть · " + book.title}>
       <span className={s.shelf}>
         <BookCover key={book.cover} book={book} />
-        <span className={s.state} data-live={published} data-dirty={book.dirty}>{label}</span>
       </span>
-      <span className={s.title} title={book.title}>{book.title}</span>
-      {book.author && <span className={s.author}>{book.author}</span>}
+      <span className={s.info}>
+        <span className={s.state} data-live={published&&!book.role} data-dirty={book.dirty}>
+          <StateIcon size={15}/>{label}
+        </span>
+        <span className={s.title} title={book.title}>
+          {book.title.split('_').map((part,i)=><span key={i}>{i>0&&<>_<wbr/></>}{part}</span>)}
+        </span>
+        {book.author && <span className={s.author}>{book.author}</span>}
+        <span className={s.facts}><span><BookOpen size={15}/>{book.pages} стр.</span>
+          <time dateTime={new Date(book.updatedAt).toISOString()} title="Последнее изменение">{updated}</time>
+        </span>
+      </span>
     </button>
     <div className={s.bookTools}>
-      <span>{book.pages} стр.</span>
-      {book.role?<button type="button" onClick={()=>onOpen(book)}>{book.role==='editor'?'Редактировать':'Обсудить'}</button>:<>
-      <button type="button" onClick={() => onShare(book)}>
-        <Share2 size={16} />{published ? "Поделиться" : "Опубликовать"}
+      <button type="button" className={s.edit} onClick={()=>onOpen(book)}>
+        {book.role==='reviewer'?<Users size={16}/>:<Pencil size={16}/>}{book.role==='reviewer'?'Обсудить':'Редактировать'}
+      </button>
+      {!book.role&&<>
+      <button className={s.share} type="button" aria-label={published?"Поделиться":"Опубликовать"} title={published?"Поделиться":"Опубликовать"} onClick={() => onShare(book)}>
+        <Share2 size={16} /><span>{published ? "Поделиться" : "Опубликовать"}</span>
       </button>
       <Menu.Root modal={false}>
         <Menu.Trigger aria-label={"Действия · " + book.title}><Ellipsis size={21} /></Menu.Trigger>
@@ -148,39 +143,59 @@ function Edition({ book, onOpen, onShare, onStats, onDelete }: Actions & { book:
   </article>;
 }
 
-function Library({ books, onUpload, ...actions }: Actions & Pick<Props, "books" | "onUpload">) {
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("Все");
-  const [sort, setSort] = useState<Sort>("recent");
-  const normalized = query.trim().toLowerCase();
+function Library({ books, onUpload, options, setOptions, ...actions }: Omit<Props, keyof Session>) {
+  const {query,filter,sort}=options;
+  const [list,layout]=useState(false);
+  const search=useRef<HTMLInputElement>(null);
+  const shared=books.some(b=>b.role);
+  const selected=!shared&&filter==="Со мной"?"Все":filter;
+  const normalized = (value:string)=>value.toLowerCase().replaceAll('_',' ').replaceAll('ё','е').replace(/\s+/g,' ').trim();
+  useEffect(()=>{
+    try { layout(localStorage.getItem("sdvig-ui-library")==="list") } catch {}
+    const focusSearch=(e:KeyboardEvent)=>{
+      if(e.key!=='/'||e.altKey||e.metaKey||e.ctrlKey||document.querySelector('dialog[open]')||
+        (e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable]')))return;
+      e.preventDefault();search.current?.focus()
+    };
+    document.addEventListener('keydown',focusSearch);
+    return ()=>document.removeEventListener('keydown',focusSearch)
+  },[]);
+  function setView(useList:boolean){
+    layout(useList);
+    try{localStorage.setItem("sdvig-ui-library",useList?"list":"grid")}catch{}
+  }
+  const belongs=(book:Book,category:string)=>category==="Все"||(category==="Со мной"?!!book.role:!book.role&&(category==="Опубликованы")===Boolean(book.token));
+  const key=normalized(query);
   const visible = books.filter(book =>
-    (filter === "Все" || (filter === "Со мной" ? !!book.role : !book.role&&(filter === "Опубликованы") === Boolean(book.token)))
-    && (book.title + " " + book.author).toLowerCase().includes(normalized)
+    belongs(book,selected) && normalized(book.title+" "+book.author).includes(key)
   ).sort((a, b) => sort === "title" ? a.title.localeCompare(b.title, "ru", { numeric: true })
     : sort === "newest" ? b.createdAt - a.createdAt : b.updatedAt - a.updatedAt);
-  return <section className={s.library}>
+  return <main className={s.library}>
     <div className={s.heading}>
       <h1>Мои книги<sup>{books.length}</sup></h1>
-      <button className={s.primary} type="button" onClick={onUpload}><Upload size={18} />Загрузить PDF</button>
+      <UploadButton onUpload={onUpload} size={18} />
     </div>
     <div className={s.controls}>
       <div className={s.filters} role="group" aria-label="Статус книги">
-        {["Все", "Опубликованы", "Черновики", ...(books.some(b=>b.role)?["Со мной"]:[])].map(item => (
-          <button key={item} type="button" aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</button>
+        {["Все", "Опубликованы", "Черновики", ...(shared?["Со мной"]:[])].map(item => (
+          <button key={item} type="button" aria-pressed={selected === item} onClick={() => setOptions({...options,filter:item})}>
+            {item}<span aria-hidden>{books.filter(book=>belongs(book,item)).length}</span>
+          </button>
         ))}
       </div>
-      <label className={s.search}>
+      <div className={s.search}>
         <Search size={17} />
-        <input type="search" value={query} onChange={event => setQuery(event.target.value)}
-               placeholder="Найти книгу" aria-label="Поиск по названию или автору" />
-      </label>
+        <input ref={search} type="search" value={query} onChange={event => setOptions({...options,query:event.target.value})}
+               placeholder="Книга или автор" aria-keyshortcuts="/" aria-label="Поиск по названию или автору" />
+        {query?<button aria-label="Очистить поиск" onClick={()=>{setOptions({...options,query:""});search.current?.focus()}}><X size={16}/></button>:<kbd aria-hidden>/</kbd>}
+      </div>
       <Menu.Root modal={false}>
         <Menu.Trigger className={s.sort} aria-label={"Сортировка · " + sortLabels[sort]}>
-          {sortLabels[sort]} <ChevronDown size={16} />
+          <span>{sortLabels[sort]}</span><ArrowDownWideNarrow size={18} />
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Content className={s.popup} align="end" sideOffset={8} collisionPadding={14}>
-            <Menu.RadioGroup value={sort} onValueChange={value => setSort(value as Sort)}>
+            <Menu.RadioGroup value={sort} onValueChange={value => setOptions({...options,sort:value as Sort})}>
               {Object.entries(sortLabels).map(([id, label]) => (
                 <Menu.RadioItem key={id} value={id} className={s.item}>
                   {label}<Menu.ItemIndicator><Check size={16} /></Menu.ItemIndicator>
@@ -190,34 +205,45 @@ function Library({ books, onUpload, ...actions }: Actions & Pick<Props, "books" 
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>
+      <div className={s.view} role="group" aria-label="Вид библиотеки">
+        <button type="button" title="Обложки" aria-label="Обложки" aria-pressed={!list} onClick={()=>setView(false)}><LayoutGrid size={18}/></button>
+        <button type="button" title="Список" aria-label="Список" aria-pressed={list} onClick={()=>setView(true)}><List size={20}/></button>
+      </div>
     </div>
     {visible.length
-      ? <div className={s.grid}>{visible.map(book => <Edition key={book.id} book={book} {...actions} />)}</div>
+      ? <div className={s.grid} data-view={list?'list':books.length===1?'single':'grid'}>{visible.map(book => <Edition key={book.id} book={book} {...actions} />)}</div>
       : <div className={s.noResults} role="status">
-          <p>Книг не найдено</p>
-          <button type="button" onClick={() => {setQuery(""); setFilter("Все");}}>Сбросить фильтры</button>
+          <p>{query.trim()?"Книг не найдено":selected==="Черновики"?"Пока нет черновиков":"В этом разделе пока нет книг"}</p>
+          <button type="button" onClick={() => {setOptions({...options,query:"",filter:"Все"});}}>Сбросить фильтры</button>
         </div>}
-  </section>;
+  </main>;
 }
 
-export default function Cabinet({ books, user, signInUrl, signOutUrl, onUpload, ...actions }: Props) {
-  const hasBooks = Boolean(user && books.length);
-  return <div className={s.cabinet}>
+export default function Cabinet({ books, user, signOutUrl, onUpload, ...actions }: Props) {
+  const [dragging,drag]=useState(false);
+  return <Site page="library" signedIn account={<Account user={user} signOutUrl={signOutUrl}/>}>
+   <div className={s.cabinet}
+    onDragOver={event=>{
+      if(!event.dataTransfer.types.includes('Files'))return;
+      event.preventDefault();event.dataTransfer.dropEffect='copy';drag(true);
+    }}
+    onDragLeave={event=>{
+      if(!(event.relatedTarget instanceof Node)||!event.currentTarget.contains(event.relatedTarget))drag(false)
+    }}
+    onDrop={event=>{
+      if(!event.dataTransfer.types.includes('Files'))return;
+      event.preventDefault();drag(false);
+      const files=Array.from(event.dataTransfer.files);
+      if(files.length)onUpload(files)
+    }}>
+    {dragging&&<div className={s.drag} role="status"><Upload size={38}/>Отпустите PDF для проверки</div>}
+    {/* Native GET preserves a click before React is ready. Studio resumes the requested action from the URL. */}
+    <form id="studio-entry" action="/" method="get" hidden />
     <div className={s.page}>
-      <header className={s.header}>
-        <div className={s.brand}>
-          <svg width="37" height="32" viewBox="0 0 37 32" fill="currentColor" aria-hidden>
-            <path d="M12 0H37V6.5H12zM8 8.5H33V15H8zM4 17H29V23.5H4zM0 25.5H25V32H0z"/>
-          </svg>
-          Сдвиг
-        </div>
-        <span className={s.descriptor}>Издательская студия</span>
-        <a className={s.catalog} href="/catalog">Каталог</a>
-        <Account user={user} signInUrl={signInUrl} signOutUrl={signOutUrl} />
-      </header>
-      {hasBooks
+      {books.length
         ? <Library books={books} onUpload={onUpload} {...actions} />
-        : <Introduction user={user} signInUrl={signInUrl} onUpload={onUpload} />}
+        : <EmptyLibrary onUpload={onUpload}/>}
     </div>
-  </div>;
+   </div>
+  </Site>;
 }

@@ -4,6 +4,7 @@ import {authorByOwner} from '@/lib/catalog';
 import {storage} from '@/lib/publications';
 import Account from '@/components/Account';
 export const dynamic='force-dynamic';
+export const metadata={title:'Профиль автора — Сдвиг'};
 export default async function Profile(){
   const user=await identity();
   if(!user)redirect('/login');

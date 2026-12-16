@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {accessories} from './accessories.js';
 import {physicalLeaf} from './pdf-layout.mjs';
 
 export function leafOptions(d,split,total){
@@ -7,7 +8,7 @@ export function leafOptions(d,split,total){
  return slots;
 }
 // The same cut is mirrored around the hinge on the verso.
-export function dieCut(source,leaf,left){
+export function dieCut(source,leaf,left,stencil){
  if(!leaf||leaf.shape==='none'&&leaf.width===100&&leaf.height===100)return source;
  const {width:w,height:h}=source;
  const c=document.createElement('canvas');c.width=w;c.height=h;
@@ -24,6 +25,14 @@ export function dieCut(source,leaf,left){
  const a=w*leaf.width/100,b=h*leaf.height/100;
  const size=Math.max(1,Math.min(a,b)*leaf.size/200);
  const rx=size*w/a,ry=size*h/b;
+ if(leaf.shape==='svg'){
+  if(stencil){
+   const f=Math.max(stencil.width,stencil.height),w=rx*2*stencil.width/f,h=ry*2*stencil.height/f;
+   ctx.save();ctx.translate(x,y);if(left)ctx.scale(-1,1);
+   ctx.globalCompositeOperation='destination-out';ctx.drawImage(stencil,-w/2,-h/2,w,h);ctx.restore()
+  }
+  return c
+ }
  const carve=(inset,erase)=>{
   ctx.beginPath();
   const r=rx+inset,s=ry+inset;
@@ -73,7 +82,9 @@ export function fittings3D(book,cut,refresh,url,problem){
  const fly={side:1,sheet:book.children.find(o=>o.name==='Перелистывание'),obj:mesh(book,new T.PlaneGeometry(1,1,40,36),{}),amount:0,goal:0};
  for(const f of flaps)f.obj.userData.board=f.side;
  const src=id=>live.get(id)?.texture;
+ const kit=accessories(group,book,src);
  function assign(){
+  kit.assign(config.design);
   const m=config.design.media;
   map(back,src(m.back));map(backOpen,src(m.back));map(seam,src(m.spine));
   const on=!!src(m.jacket);
@@ -91,7 +102,11 @@ export function fittings3D(book,cut,refresh,url,problem){
    if(live.get(id)!==entry)return;
    const f=Math.min(1,2304/Math.max(img.naturalWidth,img.naturalHeight));
    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.naturalWidth*f));c.height=Math.max(1,Math.round(img.naturalHeight*f));
-   const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);
+   const ctx=c.getContext('2d');
+   if(id!==config.design.media.sticker&&!config.design.leaves.some(f=>f.stencil===id)){
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height)
+   }
+   ctx.drawImage(img,0,0,c.width,c.height);
    const tex=entry.texture=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
    assign()
   }).catch(()=>{if(live.get(id)===entry)problem('Не удалось загрузить изображение оформления.')});
@@ -101,8 +116,8 @@ export function fittings3D(book,cut,refresh,url,problem){
   const d=next.design;
   if(config?.design.media.jacket!==d.media.jacket)target=slip=0;
   config=next;
-  const ids=new Set(['front','back','spine','mask','jacket'].map(k=>d.media[k]).filter(Boolean));
-  for(const a of d.leaves)if(a.wing&&a.art)ids.add(a.art);
+  const ids=new Set(Object.keys(d.media).filter(k=>k!=='music').map(k=>d.media[k]).filter(Boolean));
+  for(const a of d.leaves){if(a.wing&&a.art)ids.add(a.art);if(a.stencil)ids.add(a.stencil)}
   for(const [id,v] of live)if(!ids.has(id)){v.texture?.dispose();live.delete(id)}
   ready=Promise.all([...ids].map(load));
   ribbon.material.color.set(d.ribbonColor);closedRibbon.material.color.copy(ribbon.material.color);
@@ -137,7 +152,26 @@ export function fittings3D(book,cut,refresh,url,problem){
    const lift=.006+.017*Math.sin(u*Math.PI)*Math.sin(theta);
    const length=span*u;
    let xx=x+side*(length*Math.cos(angle)-lift*Math.sin(slope)),zz=z+length*Math.sin(angle)+lift*Math.cos(slope);
-   if(a.fold==='concertina'){
+   if(a.fold==='poster'){
+     const spanPanel=span*.72;
+     // Four panels, accordion folded from the free edge. A thin stepped
+     // offset separates the layers at rest and disappears as they unfold.
+     xx=x;zz=z+.011;
+     for(let q=0;q<4;q++){
+      const delta=Math.min(1,Math.max(0,4*u-q))*spanPanel;
+      const unfold=Math.max(0,Math.min(1,f.amount*1.48-.16*q));
+      const hinge=slope+(q%2===0?Math.PI-.016:.014)*(1-unfold);
+      xx+=side*delta*Math.cos(hinge);zz+=delta*Math.sin(hinge)
+     }
+   }else if(a.fold==='photo'||a.fold==='card'){
+     const phase=f.amount,arc=Math.sin(Math.PI*phase);
+     const width=span*(a.fold==='photo'?.8:.91),height=width*(a.fold==='photo'?1.14:.614);
+     const angle=side*(.14+.52*phase+.24*arc);
+     const dx=(uv.getX(i)-.5)*width,dy=(uv.getY(i)-.5)*height;
+     xx=side*(.84+phase*1.57)+dx*Math.cos(angle)-dy*Math.sin(angle);
+     y=.33-1.64*phase+dx*Math.sin(angle)+dy*Math.cos(angle);
+     zz=(.046+Math.max(.16,z))*(1-phase)+.021+arc*(.49+dx*.17+dy*.21)
+   }else if(a.fold==='concertina'){
      // Three hinged panels, each with a constant arc length.
      const reach=span/1.6,alpha=(1-f.amount)*Math.PI*.975+.025;
      xx=x;zz=z+.007;
@@ -189,7 +223,7 @@ export function fittings3D(book,cut,refresh,url,problem){
   p.needsUpdate=true;obj.geometry.computeVertexNormals();obj.geometry.boundingSphere=null
  }
  function update(o){
-  previous=o;
+  previous=o;kit.update(flaps[1].sheet);
   for(const f of flaps){
    const a=f.side<0?o.leftLeaf:o.rightLeaf;
    const id=a?.page;
@@ -203,7 +237,7 @@ export function fittings3D(book,cut,refresh,url,problem){
   tape(ribbon,false,o);tape(closedRibbon,true,o)
  }
  function step(ms){
-  let running=false;
+  let running=kit.step(ms);
   const smooth=(x,y)=>{
    if(x===y)return y;
    running=true;if(Math.abs(x-y)<.002)return y;
@@ -219,8 +253,10 @@ export function fittings3D(book,cut,refresh,url,problem){
   }
   return running
  }
- return {finish,update,step,get ready(){return ready},get front(){return src(config.design.media.front)},get mask(){return src(config.design.media.mask)},
-  get extension(){return Math.max(0,...[...flaps,fly].map(f=>f.amount*(f.leaf?.wing||0)/100*(f.leaf?.fold==='concertina'?1.9:1)))},
+ return {finish,update,step,get ready(){return ready},file:src,art:key=>src(config?.design.media[key]),get front(){return src(config.design.media.front)},get mask(){return src(config.design.media.mask)},
+  get caseOpen(){return kit.open},get caseExtension(){return kit.extension},toggleCase(){const v=kit.toggle();refresh();return v},
+  get center(){return flaps.reduce((sum,f)=>sum+f.side*f.amount*(f.leaf?.wing||0)*.0098*(f.leaf?.fold==='poster'?2.88:f.leaf?.fold==='concertina'?1.87:['card','photo'].includes(f.leaf?.fold)?.53:1),0)},
+  get extension(){return Math.max(0,...[...flaps,fly].map(f=>f.amount*(f.leaf?.wing||0)/100*(f.leaf?.fold==='poster'?3.26:f.leaf?.fold==='concertina'?1.9:1)))},
   get unwrapped(){return !!target},
   toggleJacket(){target=1-target;refresh();return target},
   wing(p){const f=flaps.find(f=>f.leaf?.page===p);if(f){f.goal=1-f.goal;opening.set(p,f.goal);refresh()}}

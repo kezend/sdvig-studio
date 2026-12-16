@@ -2,9 +2,11 @@
 
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Check,ChevronDown,CodeXml,Copy,Download,ExternalLink,Link2,LockKeyhole,QrCode,Share as ShareIcon,Timer,X} from 'lucide-react';
+import {aspectNames,flights,skins} from '../lib/embed.mjs';
 import {publicationLinks,qrImage,type Player} from '../lib/share';
 import {action} from '../lib/client';
 import type {Book} from '../lib/studio';
+import {githubLink,githubLinks} from '../lib/github.mjs';
 import {planRows} from '../reader-src/routes.mjs';
 import {compactLayout} from '../reader-src/pdf-layout.mjs';
 import {TeamPanel} from './Team';
@@ -32,6 +34,7 @@ function Distribution({book,rules,chooseAccess,active,selectLink}:{book:Book;rul
  const [mode,setMode]=useState<Mode>('link');
  const [copied,setCopied]=useState(''),[error,setError]=useState('');
  const [page,go]=useState(0),[stage,view]=useState<Player['stage']>();
+ const [flight,formation]=useState(''),[skin,theme]=useState('glass'),[accent,color]=useState('');
  const [aspect,resize]=useState<Player['aspect']>('book'),[hideMenu,menu]=useState(false);
  const rows=useMemo(()=>planRows(rules.pages,false,compactLayout(rules.split)) as number[][],[rules]);
  const here=rows.find(row=>row.includes(currentSpread(book.id)))?.[0]||0;
@@ -39,8 +42,10 @@ function Distribution({book,rules,chooseAccess,active,selectLink}:{book:Book;rul
  const token=link?.id||book.token!;
  const code=mode==='embed';
  const folio=page;
- const {url,embed}=publicationLinks(typeof window==='undefined'?'':window.location.origin,token,{page:folio,...(code?{stage,aspect,hideMenu}:{})});
- const svg=useMemo(()=>mode==='qr'?qrImage(url):'',[mode,url]);
+ const [useGithub,chooseGithub]=useState(githubLinks);
+ const {url:direct,embed}=publicationLinks(typeof window==='undefined'?'':window.location.origin,token,{page:folio,...(code?{stage,aspect,hideMenu,flight,skin,accent}:{})});
+ const url=useGithub&&!code&&!rules.locked?githubLink(token,folio):direct;
+ const svg=mode==='qr'?qrImage(url):'';
  const text=code?embed:url;
  useEffect(()=>{
   if(!copied)return;
@@ -73,10 +78,14 @@ function Distribution({book,rules,chooseAccess,active,selectLink}:{book:Book;rul
    <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Открыть опубликованную книгу">Открыть<ExternalLink size={16}/></a>
   </div>
   {rules.links.length>0&&<Select label="Срок доступа" value={token} change={selectLink} options={{[book.token!]:'Постоянная ссылка',...Object.fromEntries(rules.links.map(l=>[l.id,'До '+relativeTime(l.expires)+' · '+l.id.slice(0,4)]))}}/>}
+  {!code&&!rules.locked&&<Select label="Адрес" value={useGithub?'github':'studio'} change={v=>chooseGithub(v==='github')} options={{studio:'Сдвиг',github:'GitHub Pages'}}/>}
   <Select label="Начало" value={String(folio)} change={v=>go(Number(v))} options={{'0':'Как в книге',...Object.fromEntries(rows.map(row=>[row[0],row.join(' – ')+(row[0]===here?' · текущий':'')]))}}/>
   {code&&<>
-   <Select label="Открыть в режиме" value={stage||''} change={v=>view(v as Player['stage']||undefined)} options={{'':folio?'Студия':'Как в книге',...(folio&&stage!=='studio'?{}:{studio:'Студия'}),reading:'Чтение',flight:'Полёт',show:'Показ'}}/>
-   <Select label="Размер окна" value={aspect||'book'} change={v=>resize(v as Player['aspect'])} options={{book:'Разворот А4',wide:'Широкий · 16∶9',square:'Квадрат · 1∶1',tall:'Вертикальный · 3∶4'}}/>
+   <Select label="Открыть в режиме" value={stage||''} change={v=>view(v as Player['stage']||undefined)} options={{'':folio?'Студия':'Как в книге',...(folio&&stage!=='studio'?{}:{studio:'Студия'}),binding:'Обложка',reading:'Чтение',flight:'Полёт',show:'Показ'}}/>
+   {stage==='flight'&&<Select label="Стартовый разлёт" value={flight} change={formation} options={{'':'Разворот',...flights}}/>}
+   <Select label="Размер окна" value={aspect||'book'} change={v=>resize(v as Player['aspect'])} options={aspectNames}/>
+   <Select label="Меню плеера" value={skin} change={theme} options={skins}/>
+   <label className={styles.tint}>Акцент плеера<input type="color" value={accent||'#e73119'} onChange={e=>color(e.target.value)}/></label>
    <label className={styles.check}><input type="checkbox" checked={hideMenu} onChange={e=>menu(e.target.checked)}/>Скрыть меню при открытии</label>
    {stage==='show'&&<p>Показ начинается с первой сцены авторского сценария.</p>}
   </>}
@@ -144,11 +153,13 @@ function AccessSettings({rules,book,apply,pending,pick}:{rules:Access;book:Book;
 export default function Share({book,publicAccess,onChange,onClose}:Props) {
  const dialog=useRef<HTMLDialogElement>(null),cancel=useRef<HTMLButtonElement>(null);
  const [confirm,setConfirm]=useState(false),[pending,setPending]=useState(false);
- const [error,setError]=useState(''),[rules,loaded]=useState<Access|null>(null);
+ const [error,setError]=useState(''),[access,saveAccess]=useState<{key:string;rules:Access}|null>(null);
  const [tab,display]=useState<Tab>(book.role?'team':'send');
  const [active,selectLink]=useState('');
  const live=book.liveVersionId&&book.token;
  const changed=live&&(book.dirty||book.liveVersionId!==book.versionId);
+ const accessKey=JSON.stringify([book.id,live,book.liveVersionId]);
+ const rules=access?.key===accessKey?access.rules:null;
  useEffect(()=>{
   const modal=dialog.current!,overflow=document.body.style.overflow;
   document.body.style.overflow='hidden';modal.showModal();
@@ -157,14 +168,13 @@ export default function Share({book,publicAccess,onChange,onClose}:Props) {
  useEffect(()=>{
   if(book.role)return;
   let ignore=false;
-  loaded(null);
   fetch('/api?op=access&bookId='+encodeURIComponent(book.id),{cache:'no-store'}).then(async response=>{
    const data=await response.json() as Access&{error?:string};
    if(!response.ok)throw Error(data.error||'Не удалось проверить доступ.');
-   if(!ignore)loaded(data)
+   if(!ignore)saveAccess({key:accessKey,rules:data})
   }).catch(reason=>{if(!ignore)setError(reason.message||'Проверь соединение.')});
   return ()=>{ignore=true}
- },[book.id,book.role,live,book.liveVersionId]);
+ },[book.id,book.role,accessKey]);
  useEffect(()=>{if(confirm)cancel.current?.focus()},[confirm]);
  useEffect(()=>{dialog.current?.scrollTo(0,0)},[tab,confirm]);
  function dismiss(){
@@ -177,7 +187,7 @@ export default function Share({book,publicAccess,onChange,onClose}:Props) {
   setPending(true);setError('');
   try{
    const result=await action<{book:Book;access:Access;created?:string}>('access',{...data,revision:rules.revision,bookId:book.id,updatedAt:book.updatedAt});
-   loaded(result.access);onChange(result.book);
+   saveAccess({key:accessKey,rules:result.access});onChange(result.book);
    if(result.created)pick(result.created);
    if(data.action==='revoke'&&data.link===active)selectLink('');
    return true

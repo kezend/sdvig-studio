@@ -2,17 +2,16 @@
 import {clearPending} from '@/lib/queue';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
-import {BookOpen, Eye, EyeOff, Check, ChevronLeft, LogOut} from 'lucide-react';
+import {Box, Eye, EyeOff, Check, LogOut} from 'lucide-react';
+import Site,{demoBinding,useSiteReady} from './Site';
+import AuthorBanner from './AuthorBanner';
 import type {Author} from '@/lib/studio';
 import {action} from '@/lib/client';
 import s from './Account.module.css';
 
-type Props={recovery?:boolean;initial?:Author|null;account?:string;canAdd?:boolean;chat?:string;next?:string;providers?:('google'|'apple')[];providerError?:boolean};
+type Props={initialSignup?:boolean;recovery?:boolean;initial?:Author|null;account?:string;canAdd?:boolean;chat?:string;next?:string;providers?:('google'|'apple')[];providerError?:boolean};
 const empty:Author={handle:'',name:'',bio:'',color:'#e73119',visible:false};
-function Nav(){
-  return <nav className={s.nav}><Link href="/" prefetch={false}><ChevronLeft size={17}/> Сдвиг</Link><a href="/catalog"><BookOpen size={17}/>Каталог</a></nav>
-}
-function LoginForm({recovery,next='/',chat,account,providers=[],providerError}:Props){
+function LoginForm({initialSignup,recovery,next='/',chat,account,providers=[],providerError}:Props){
  const [mode,setMode]=useState<'login'|'forgot'|'reset'>('login');
  const [code,setCode]=useState(''),[note,setNote]=useState('');
  useEffect(()=>{
@@ -25,7 +24,10 @@ function LoginForm({recovery,next='/',chat,account,providers=[],providerError}:P
   const id=requestAnimationFrame(readCode);
   return ()=>{window.removeEventListener('hashchange',readCode);cancelAnimationFrame(id)}
  },[account,recovery]);
- const [signup,setSignup]=useState(!!account);
+ const ready=useSiteReady();
+ const [signup,setSignup]=useState(!!account||!!initialSignup);
+ const uploading=next==='/?upload=1';
+ const alternate=signup?'/login'+(uploading?'?upload=1':''):'/login?signup=1'+(uploading?'&upload=1':'');
  const [show,reveal]=useState(false);
  const [error,setError]=useState('');
  const [busy,wait]=useState(false);
@@ -36,51 +38,72 @@ function LoginForm({recovery,next='/',chat,account,providers=[],providerError}:P
   try{
     if(mode!=='login'){
       await action(mode==='forgot'?'forgot':'resetPassword',{code,email:info.get('email'),password:info.get('password')});
-      setNote(mode==='forgot'?'Если для этой почты есть пароль, ссылка придёт на неё. Она действует 15 минут.':'Пароль обновлён. Войди с новым паролем.');
+      setNote(mode==='forgot'?'Если у аккаунта есть пароль, вы получите письмо со ссылкой. Она действует 15 минут.':'Пароль обновлён. Войдите с новым паролем.');
       setCode('');setMode('login');setSignup(false);wait(false);return
     }
     await action(account?'addLogin':signup?'register':'login',{email:info.get('email'),password:info.get('password')});
     location.assign(next);
   }catch(err){setError((err as Error).message);wait(false)}
  }
- if(mode!=='login')return <form key={mode} className={s.form} onSubmit={enter}>
+ if(mode!=='login')return <form key={mode} method="post" className={s.form} onSubmit={enter}>
   <h1>{mode==='forgot'?'Восстановить пароль':'Новый пароль'}</h1>
   {mode==='forgot'?<label>Почта<input type="email" name="email" required autoComplete="email" maxLength={254}/></label>:<label>Пароль<input type="password" name="password" autoComplete="new-password" required minLength={12} maxLength={160} placeholder="От 12 символов"/></label>}
   {error&&<div role="alert">{error}</div>}
-  <button className={s.primary} disabled={busy}>{mode==='forgot'?'Отправить ссылку':'Сохранить пароль'}</button>
+  <button className={s.primary} disabled={!ready||busy}>{mode==='forgot'?'Отправить ссылку':'Сохранить пароль'}</button>
   <button type="button" className={s.textButton} onClick={()=>{setMode('login');setError('')}}>Вернуться ко входу</button>
  </form>
- return <form key="login" className={s.form} onSubmit={enter}>
+ return <form key="login" method="post" className={s.form} onSubmit={enter}>
+    {account?<h2>Вход по почте</h2>:<h1>{signup?'Создать аккаунт':'Войти в студию'}</h1>}
     {note&&<p role="status">{note}</p>}
-    <h1>{account?'Вход по почте':signup?'Создать аккаунт':'Войти в студию'}</h1>
-    <p>{account?'Добавь пароль для входа в этот же кабинет. Все книги останутся на месте.':signup?recovery?'Укажи свою почту для восстановления доступа.':'Почта служит логином. Подтверждение и сброс пароля по письму пока недоступны. Сохрани пароль.':'Для чтения опубликованных книг вход не нужен.'}</p>
-    {providerError&&!error&&<div role="alert">Не удалось завершить вход. Попробуй ещё раз.</div>}
+    <p>{account?'Задайте пароль для входа в этот же кабинет. Все книги останутся на месте.':
+      signup?recovery?'Укажите почту для входа и восстановления доступа.':'Почта нужна для входа. Сохраните пароль, восстановление по почте пока недоступно.':
+      uploading?'После входа сразу откроется загрузка PDF. Первая версия книги сохранится в черновиках.':
+      <>Войдите, чтобы создавать и редактировать книги. Читать <a href="/catalog">издания из каталога</a> можно без входа.</>}</p>
+    {providerError&&!signup&&!error&&<div role="alert">Не удалось завершить вход. Попробуйте ещё раз.</div>}
     <label>Почта<input autoComplete="email" name="email" type="email" maxLength={254} required readOnly={!!account} defaultValue={account} placeholder="name@example.com"/></label>
-    <label>Пароль<span className={s.password}>
-       <input type={show?'text':'password'} name="password" autoComplete={signup?'new-password':'current-password'} required minLength={12} maxLength={160} placeholder="От 12 символов"/>
-       <button type="button" aria-label={show?'Скрыть пароль':'Показать пароль'} onClick={()=>reveal(!show)}>{show?<EyeOff size={19}/>:<Eye size={19}/>}</button>
-    </span></label>
+    <div><label htmlFor="login-password">Пароль</label><span className={s.password}>
+       <input id="login-password" type={show?'text':'password'} name="password" autoComplete={signup?'new-password':'current-password'} required minLength={12} maxLength={160} placeholder="От 12 символов"/>
+       <button type="button" disabled={!ready} aria-pressed={show} aria-label={show?'Скрыть пароль':'Показать пароль'} onClick={()=>reveal(!show)}>{show?<EyeOff size={19}/>:<Eye size={19}/>}</button>
+    </span></div>
     {error&&<div role="alert">{error}</div>}
-    <button className={s.primary} disabled={busy}>{busy?'Подождите…':account?'Подключить вход по почте':signup?'Зарегистрироваться':'Войти'}</button>
-    {recovery&&!account&&!signup&&<button type="button" className={s.textButton} onClick={()=>{setMode('forgot');setError('');setNote('')}}>Забыли пароль?</button>}
+    <button className={s.primary} disabled={!ready||busy}>{busy?'Подождите…':account?'Подключить вход по почте':signup?'Зарегистрироваться':'Войти'}</button>
     {!account&&<>
-      <button type="button" className={s.textButton} onClick={()=>{setSignup(!signup);setError('')}}>{signup?'Уже есть аккаунт? Войти':'Создать аккаунт'}</button>
-      {providers.map(name=><a key={name} href={'/auth/'+name+'/begin'+(next==='/?upload=1'?'?upload=1':'')} target="_top" className={s.alt}>Продолжить через {name==='google'?'Google':'Apple'}</a>)}
-      {providers.length>0&&<p className={s.hint}>При первом входе через Google или Apple создаётся отдельный кабинет. Чтобы вернуться к книгам, выбери тот же способ входа.</p>}
-      {chat&&<a href={chat} target="_top" className={s.alt}>Продолжить через ChatGPT</a>}
-      <p className={s.hint}>Уже есть книги через ChatGPT? Войди этим способом и добавь пароль в профиле. Новый аккаунт получит отдельный кабинет.</p>
+      <div className={s.links}>
+        <a className={s.textButton} href={alternate} onClick={e=>{
+          if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+          e.preventDefault();
+          if(busy)return;
+          history.replaceState(history.state,"",alternate);
+          setSignup(!signup);setError('');setNote('');reveal(false)
+        }}>
+          {signup?'Уже есть аккаунт? Войти':'Создать аккаунт'}
+        </a>
+        {recovery&&!signup&&<button type="button" className={s.textButton} disabled={!ready||busy}
+          onClick={()=>{setMode('forgot');setError('');setNote('');reveal(false)}}>Забыли пароль?</button>}
+      </div>
+      {(providers.length>0||chat)&&<>
+        <div className={s.divider}>или</div>
+        {chat&&<a href={chat} target="_top" className={s.alt}>Продолжить через ChatGPT</a>}
+        {providers.map(name=><a key={name} href={'/auth/'+name+'/begin'+(uploading?'?upload=1':'')} target="_top" className={s.alt}>
+          Продолжить через {name==='google'?'Google':'Apple'}
+        </a>)}
+        <p className={s.hint}>Чтобы вернуться к своим книгам, выберите тот же способ входа. Новый аккаунт получит отдельную библиотеку.</p>
+      </>}
     </>}
   </form>
 }
 export function SignOut({next}:{next:string}){
+ const ready=useSiteReady();
  const [err,setError]=useState(false);
- return <div className={s.wrap}><Nav/><section className={s.center}><div className={s.form}>
-  <h1>Выйти из студии?</h1><p className={s.hint}>Копии незавершённых загрузок в этом браузере удалятся. Уже переданные файлы останутся в кабинете.</p>
-  <button className={s.primary} onClick={async()=>{try{await action('logout',{});await clearPending();location.replace(next)}catch{setError(true)}}}><LogOut size={18}/>Выйти</button>
-  <Link className={s.textButton} href="/" prefetch={false}>Остаться</Link>{err&&<div role="alert">Не удалось выйти. Попробуй ещё раз.</div>}
- </div></section></div>
+ const [busy,wait]=useState(false);
+ return <Site page="account" signedIn><main className={s.center}><div className={s.form}>
+  <h1>Выйти из студии?</h1><p>Копии незавершённых загрузок в этом браузере удалятся. Уже переданные файлы останутся в кабинете.</p>
+  <button className={s.primary} disabled={!ready||busy} onClick={async()=>{if(busy)return;wait(true);try{await action('logout',{});await clearPending();location.replace(next)}catch{setError(true);wait(false)}}}><LogOut size={18}/>{busy?'Выходим…':'Выйти'}</button>
+  <Link className={s.textButton} href="/" prefetch={false}>Остаться</Link>{err&&<div role="alert">Не удалось выйти. Попробуйте ещё раз.</div>}
+ </div></main></Site>
 }
-export default function Account({recovery,initial,account,canAdd,chat,next,providers,providerError}:Props){
+export default function Account({initialSignup,recovery,initial,account,canAdd,chat,next,providers,providerError}:Props){
+ const ready=useSiteReady();
  const [persisted,keep]=useState(initial||null);
  const [profile,set]=useState<Author>(initial||empty);
  const [error,fail]=useState('');
@@ -95,31 +118,35 @@ export default function Account({recovery,initial,account,canAdd,chat,next,provi
      keep(result.profile);set(result.profile);done(true);
    }catch(err){fail((err as Error).message)}finally{pending(false)}
  }
- if(!account)return <div className={s.wrap}><Nav/><main className={s.grid}>
-  <div className={s.art} role="img" aria-label="Бумага и открытый шов переплёта"/>
-  <LoginForm recovery={recovery} chat={chat} next={next} providers={providers} providerError={providerError}/>
- </main></div>
- return <div className={s.wrap}><Nav/><main className={s.grid}>
-   <aside className={s.sample} style={{background:profile.color}}>
-     <div className={s.name}>{profile.name||'Имя автора'}</div>
-     <p>@{profile.handle||'author'}</p><p>{profile.bio}</p>
-     {persisted?.visible&&<a href={'/author/'+persisted.handle} target="_blank" rel="noopener noreferrer">Открыть профиль</a>}
-   </aside>
-   <div><form className={s.form} onSubmit={save}>
+ if(!account)return <Site page="login"><main className={s.grid}>
+   <LoginForm initialSignup={initialSignup} recovery={recovery} chat={chat} next={next} providers={providers} providerError={providerError}/>
+   <a className={s.art} href={demoBinding} target="_blank" rel="noopener noreferrer">
+     <img alt="Бумага и открытый шов переплёта" width="2240" height="1400" src="/demo/binding.jpg"/>
+     <span><Box size={18}/>Рассмотреть переплёт</span>
+   </a>
+ </main></Site>
+ return <Site page="account" signedIn><main className={s.grid}>
+   <div><form className={s.form} method="post" onSubmit={save}>
     <h1>Профиль автора</h1>
-    <p>Читатели увидят только эти данные и книги, которые ты добавишь в каталог.</p>
-    <label>Имя или псевдоним<input maxLength={60} value={profile.name} onChange={e=>change({name:e.target.value})} required/></label>
-    <label>Адрес профиля<input placeholder="your-name" pattern="[a-z0-9][a-z0-9_\-]{2,31}" title="От 3 до 32 символов, латиница, цифры, дефис или подчёркивание" required minLength={3} maxLength={32} readOnly={!!persisted} value={profile.handle} onChange={e=>change({handle:e.target.value.toLowerCase()})}/></label>
-    <p className={s.hint}>/author/{profile.handle||'your-name'} · После сохранения адрес закрепится за тобой.</p>
-    <label>О себе<textarea rows={3} maxLength={280} value={profile.bio} onChange={e=>change({bio:e.target.value})}/></label>
-    <div className={s.color}>Цвет профиля{['#e73119','#252422','#4138bd','#2c5948','#8e265c'].map(color=><button type="button" aria-label={'Цвет '+color} aria-pressed={color===profile.color} key={color} style={{background:color}} onClick={()=>change({color})}>{profile.color===color&&<Check size={17}/>}</button>)}</div>
-    <label className={s.checkbox}><input type="checkbox" checked={profile.visible} onChange={e=>change({visible:e.target.checked})}/>Открыть профиль для читателей</label>
-    {persisted?.visible&&!profile.visible&&<p>Книги исчезнут из каталога. Прямые ссылки продолжат работать. При повторном открытии профиля добавь книги заново.</p>}
+    <p>Читатели увидят только эти данные и книги, которые вы добавите в каталог.</p>
+    <label>Имя или псевдоним<input disabled={!ready} maxLength={60} value={profile.name} onChange={e=>change({name:e.target.value})} required/></label>
+    <label>Адрес профиля<input disabled={!ready} placeholder="your-name" pattern="[a-z0-9][a-z0-9_\-]{2,31}" title="От 3 до 32 символов, латиница, цифры, дефис или подчёркивание" required minLength={3} maxLength={32} readOnly={!!persisted} value={profile.handle} onChange={e=>change({handle:e.target.value.toLowerCase()})}/></label>
+    <p className={s.hint}>/author/{profile.handle||'your-name'} · {persisted?'Адрес закреплён за профилем.':'После сохранения адрес нельзя изменить.'}</p>
+    <label>О себе<textarea disabled={!ready} rows={3} maxLength={280} value={profile.bio} onChange={e=>change({bio:e.target.value})}/></label>
+    <div className={s.color} role="group" aria-label="Цвет профиля"><span>Цвет профиля</span>{['#e73119','#252422','#4138bd','#2c5948','#8e265c'].map((color,i)=><button disabled={!ready} type="button" aria-label={['Красный','Графитовый','Синий','Зелёный','Бордовый'][i]} aria-pressed={color===profile.color} key={color} style={{background:color}} onClick={()=>change({color})}>{profile.color===color&&<Check size={17}/>}</button>)}</div>
+    <label className={s.checkbox}><input disabled={!ready} type="checkbox" checked={profile.visible} onChange={e=>change({visible:e.target.checked})}/>Открыть профиль для читателей</label>
+    {persisted?.visible&&!profile.visible&&<p>Книги исчезнут из каталога. Прямые ссылки продолжат работать. При повторной публикации профиля добавьте книги заново.</p>}
     {error&&<div role="alert">{error}</div>}
-    <button className={s.primary} disabled={busy}>{busy?'Сохраняем…':saved?'Сохранено':'Сохранить профиль'}</button>
+    <button className={s.primary} disabled={!ready||busy}>{busy?'Сохраняем…':saved?'Сохранено':'Сохранить профиль'}</button>
     {saved&&<Link className={s.alt} href="/" prefetch={false}>К моим книгам</Link>}
    </form>
    {canAdd&&<details className={s.extra}><summary>Добавить вход по почте</summary><LoginForm account={account} next="/profile"/></details>}
    </div>
- </main></div>
+   <aside className={s.preview}>
+     <h2>Как вас увидят читатели</h2>
+     <AuthorBanner profile={profile} preview>
+       {persisted?.visible&&<a href={'/author/'+persisted.handle} target="_blank" rel="noopener noreferrer">Открыть профиль</a>}
+     </AuthorBanner>
+   </aside>
+ </main></Site>
 }

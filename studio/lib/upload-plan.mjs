@@ -2,7 +2,11 @@
 // worker and at the Worker endpoint. Only one 5 MiB buffer is hashed at once.
 export const MiB=1024**2;
 export const chunkSize=5*MiB;
-export const maxPDF=80*MiB;
+export const maxPDF=400*MiB;
+export const pdfSizeError='Размер PDF должен быть до '+maxPDF/MiB+' МБ.';
+// pdf-lib needs the whole source in memory on the Worker. Larger books
+// use browser-rendered sheets and the same resumable 5 MiB original.
+export const browserSheets=bytes=>bytes>80*MiB;
 export const maxSheets=300;
 export const accountBytes=1024*MiB;
 export const versionAssets=320*MiB;
@@ -17,7 +21,7 @@ export function validHashes(hashes,bytes){
    hashes.every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x))
 }
 export async function fingerprints(file,signal,expected){
- if(!file.size||file.size>maxPDF)throw Error('Размер PDF должен быть до 80 МБ.');
+ if(!file.size||file.size>maxPDF)throw Error(pdfSizeError);
  const hashes=[];
  for(let offset=0;offset<file.size;offset+=chunkSize){
    signal.throwIfAborted();

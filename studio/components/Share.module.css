@@ -288,3 +288,5 @@
  .body{padding:14px}
  .body .tabs button,.switcher button{font-size:13px}
 }
+.tint{display:flex;align-items:center;justify-content:space-between;margin:8px 0}
+.tint input{width:56px;height:36px;border:0;background:transparent;cursor:pointer}

@@ -3,7 +3,7 @@ import {useEffect,useRef,useState,type RefObject,type PointerEvent as Pointer} f
 import {createPortal} from 'react-dom';
 import {Aperture,Camera,ChevronDown,Check,Diamond,DiamondPlus,Focus,Move,MoveDiagonal2,Orbit,Pause,Play,Redo2,RotateCcw,Rotate3D,StepBack,StepForward,Trash2,Undo2} from 'lucide-react';
 import {moveCamera,curves,keyframe,sampleCamera,maxKeys,basis} from '@/lib/camera.mjs';
-import {shots} from '@/lib/design.mjs';
+import {shots,lenses} from '@/lib/design.mjs';
 import type {Scene} from '@/lib/studio';
 import c from './CameraStudio.module.css';
 type Key={aspect:number;p:number[];t:number[];r:number;f:number;curve:string;at:number};
@@ -28,7 +28,7 @@ export function CameraStudio(props:Props){return <CameraWorkspace {...props}/>}
 function CameraWorkspace({index,scene,frame,mount,send,save,finish}:Props){
  const [k,view]=useState<Key>(()=>keyframe()),[ready,initialize]=useState(false);
  const [timeout,showRetry]=useState(false),[attempt,again]=useState(0);
- const [active,play]=useState(false),[plane,project]=useState<Plane>('Спереди');
+ const [active,play]=useState(false),[plane,project]=useState<Plane>('Сверху');
  const [tool,choose]=useState('orbit'),[automatic,record]=useState(false);
  const [pending,change]=useState(false),[grid,show]=useState(true);
  const [past,undoState]=useState<Key[][]>([]),[future,redoState]=useState<Key[][]>([]);
@@ -238,6 +238,7 @@ function CameraWorkspace({index,scene,frame,mount,send,save,finish}:Props){
    <div className={c.top}><strong>Положение</strong><button title="Вернуть исходный ракурс" aria-label="Вернуть исходный ракурс" disabled={disabled} onClick={()=>origin.current&&update({...origin.current,at:k.at})}><RotateCcw size={15}/></button></div>
    <fieldset disabled={disabled} onBlur={allow}>
     {(['p','t'] as const).map(a=><div key={a}><span>{a==='p'?'Камера':'Взгляд'}</span><div className={c.inputs}>{k[a].map((v,n)=><NumberField key={n} name={'XYZ'[n]} value={v} set={x=>modify({[a]:k[a].map((q,l)=>l===n?x:q)})}/>)}</div></div>)}
+    <div className={c.picker} aria-label="Объективы">{lenses.map(mm=><button type="button" aria-label={mm+' мм'} aria-pressed={k.f===mm} key={mm} onClick={()=>modify({f:mm})}>{mm}</button>)}</div>
     <div className={c.inputs}><NumberField name="Крен °" step={1} value={k.r} set={r=>modify({r})}/><NumberField name="мм" step={1} value={k.f} set={f=>modify({f})}/></div>
    </fieldset>
    <label className={c.mode}>До следующего ключа

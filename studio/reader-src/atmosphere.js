@@ -76,7 +76,9 @@ export function atmosphere(){
  let time=0,live=[],wasDemo=false,started=false;
  function resize(renderer){
   renderer.getDrawingBufferSize(bufferSize.value);
-  mask.width=skeleton.width=Math.max(112,Math.round(270*innerWidth/innerHeight));
+  const w=Math.max(112,Math.round(270*innerWidth/innerHeight));
+  if(mask.width!==w||mask.height!==270)tex.dispose();
+  mask.width=skeleton.width=w;
   mask.height=skeleton.height=270;
   tex.needsUpdate=true;
   draw(live)
@@ -120,7 +122,10 @@ export function atmosphere(){
    time+=dt/1000;beam.value=2.86*Math.sin(time*.74);
    return delta>0||rig.value.z>0
   },
-  demo(f){
+  demo(f,seconds){
+   if(Number.isFinite(seconds)){
+    rig.value.copy(target);beam.value=2.86*Math.sin(seconds*.74)
+   }
    const run=Math.min(1,(f?.t||0)/7.6);
    seamLight.value.set(f?.macro||0,-1.12+1.88*run*run*(3-2*run));
    if(!live.length&&f?.shadow){

@@ -24,6 +24,8 @@ button.ico{width:36px;padding:0}
 [hidden]{display:none!important}
 #scene,#stage,#flat,#vignette,#touch,#loading,#thumbs{position:absolute;inset:0;width:100%;height:100%}
 #scene{overflow:hidden;user-select:none}#stage canvas{display:block;width:100%;height:100%}
+body.rendering #stage canvas{object-fit:contain;background:#141415}
+body.rendering #stage{opacity:1!important}
 #flat{background:#343437;display:flex;align-items:center;justify-content:center}
 #flat div{display:flex;box-shadow:0 7px 24px #0004;background:#eeeae4;flex:none;position:relative}
 #flat img,#flat span{display:block;object-fit:contain;background:white;height:100%;width:50%}
@@ -167,8 +169,8 @@ body:not([data-mode="spine"]) #inspect{display:none}
 #accessGate p:empty{display:none}
 #accessGate :is(section,input,button){corner-shape:superellipse(1.8)}
 </style>
-<link rel="stylesheet" href="viewer/navigation.css?v=studio9">
-<style>#formations #spatial{background:#ffffff19;color:white;border:0;border-radius:20px;padding:7px 10px;font-size:13px;width:114px;flex-shrink:0}#spatial option{color:#222;background:white}body #formations{max-width:calc(100vw - 20px);overflow-x:auto;justify-content:flex-start;scrollbar-width:thin}body #formations button:not(#gather){min-width:max-content;padding-inline:9px;font-size:13px}body.studio-clean #hud,body.studio-clean #restore,body.studio-clean #direct,body.studio-clean #vignette{display:none!important}</style></head>
+<link rel="stylesheet" href="viewer/navigation.css?v=studio15">
+<style>#formations #spatial{background:#ffffff19;color:white;border:0;border-radius:20px;padding:7px 10px;font-size:13px;flex-shrink:0}#spatial option{color:#222;background:white}body #formations{max-width:calc(100vw - 20px);overflow-x:auto;justify-content:flex-start;scrollbar-width:thin}body #formations button:not(#gather){min-width:max-content;padding-inline:9px;font-size:13px}body.studio-clean #hud,body.studio-clean #restore,body.studio-clean #direct,body.studio-clean #vignette{display:none!important}</style></head>
 <body data-mode="studio">
 <div id="scene">
 <div id="stage"></div>
@@ -185,6 +187,7 @@ body:not([data-mode="spine"]) #inspect{display:none}
 <a href="#flatplan" data-mode="plan" data-i="grid">Флэтплан</a>
 <a href="#flight" data-mode="orbit" data-i="orbit">Полёт</a>
 </nav>
+<details id="previewTools"><summary class="pill" aria-controls="actions lights readingView control" aria-label="Инструменты просмотра" title="Инструменты просмотра"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg></summary></details>
 <div class="tools pill" id="actions">
 <a id="downloadPdf" title="Скачать оригинал PDF" aria-label="Скачать оригинал PDF" hidden download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
 <button id="gesture" title="Управление руками" data-i="hand"><span class="btntext">Жесты</span></button><div class="sep"></div>
@@ -203,10 +206,10 @@ body:not([data-mode="spine"]) #inspect{display:none}
 <button data-form="fan" data-i="fan" title="Веер · тяни вбок для выбора, вверх для увеличения">Веер</button>
 <button data-form="ring" data-i="orbit" title="Орбита · вращай мышью или прокруткой">Орбита</button>
 <button data-form="table" data-i="grid" title="Объёмный флэтплан">3D-стол</button>
-<select id="spatial" aria-label="Пространство"><option disabled value="">Ещё виды</option><option value="gravity">Гравитация</option><option value="explode">Взрыв-схема</option><option value="gallery">Галерея</option><option value="layers">Слои</option><option value="custom">Композиция</option></select>
+<select id="spatial" aria-label="Пространство"><option disabled value="">Ещё виды</option></select>
 <div class="sep"></div><button id="gather" data-i="read" title="Вернуть открытый разворот · X">Собрать</button>
 </div>
-<div id="bookDetails" hidden><button id="rear" hidden>Задняя крышка</button><button id="unwrap" hidden>Снять суперобложку</button><button id="panelLeft" hidden></button><button id="panelRight" hidden></button><button id="bookmark" hidden>К закладке</button></div>
+<div id="bookDetails" hidden><button id="rear" hidden>Задняя крышка</button><button id="inside" hidden>Форзац</button><button id="sleeve" hidden>Снять футляр</button><button id="unwrap" hidden>Снять суперобложку</button><button id="panelLeft" hidden></button><button id="panelRight" hidden></button><button id="bookmark" hidden>К закладке</button></div>
 <div id="caption"></div>
 <footer>
 <div id="readingView" class="pill" aria-label="Вид чтения"><button data-view="one" data-i="page" title="Одна страница"><span>Страница</span></button><button data-view="pair" data-i="read" title="Разворот"><span>Разворот</span></button></div>
@@ -296,6 +299,7 @@ body:not([data-mode="spine"]) #inspect{display:none}
 <p id="edition"></p><p id="byline"></p>
 <dl><dt>Листать</dt><dd>Свайп по листу или ← →</dd><dt>Повернуть</dt><dd>Тяни за фон или зажми Alt</dd><dt>Загнуть угол</dt><dd>Потяни по диагонали</dd><dt>Сверху</dt><dd>T в студии</dd><dt>Приблизить</dt><dd>Колесо или двойной клик</dd><dt>Сдвинуть</dt><dd>Shift и перетаскивание</dd><dt>Сбросить вид</dt><dd>0</dd><dt>Флэтплан</dt><dd>G</dd><dt>Сменить свет</dt><dd>1 — 4</dd><dt>Автопоказ</dt><dd>Пробел</dd><dt>Скрыть меню</dt><dd>H</dd><dt>Разлёт / сборка</dt><dd>X</dd><dt>Сменить форму</dt><dd>← →</dd><dt>Пауза в разлёте</dt><dd>Пробел</dd><dt>Финал / открыть</dt><dd>C</dd></dl>
 <p>Во флэтплане нажми на миниатюру, чтобы читать разворот, или на номер под ней, чтобы открыть одну страницу. <span id="linkHint">Кнопка с цепочкой копирует ссылку на текущий вид.</span></p><p>В «Полёте» нажми «Облёт», чтобы осмотреть книгу по кругу. В «Переплёте» выбери «Корешок» для крупного плана.</p>
+<p>В «Полёте» нажми «Разлёт». «Гармошка», «Сфера», «Каскад» и «Вихрь» находятся в меню «Ещё виды». На узком экране нажми на название текущей формы, чтобы открыть весь список.</p>
 <p>Быстро проведи вверх или вниз по внешнему обрезу, чтобы пролистать несколько разворотов. На 3D-столе тяни за любую половину разворота. Клик приближает его, F сгибает и расправляет. Включи «На просвет» и наложи два разворота друг на друга.</p>
 <p>«Показ 40 с» в «Полёте» запускается без камеры. Пробел ставит показ на паузу, стрелки переключают сцены, Esc возвращает книгу. Звук включается отдельно.</p>
 <p>В «Волне» тяни разворот вдоль волны, в «Тоннеле» — вверх или вниз. За фон можно вращать всю сцену. Нажми на любую половину разворота, чтобы рассмотреть его целиком. Esc вернёт тебя к тому же месту.</p>
@@ -345,7 +349,17 @@ body:not([data-mode="spine"]) #inspect{display:none}
  <div><h2>Не удалось открыть книгу</h2><p></p><button class="white" id="retry">Повторить</button></div>
 </div>
 
+<script data-public-reader>
+// A blocked cross-origin frame also fires "load". Acknowledge only an
+// actual public player, without returning any book, user or session data.
+if (parent !== window && !new URLSearchParams(location.search).has('preview')) {
+  addEventListener('message', e => {
+    if (e.source !== parent || e.data !== 'sdvig:check-reader' || e.origin === 'null') return;
+    parent.postMessage('sdvig:reader-open', e.origin);
+  });
+}
+</script>
 <script defer src="viewer/hands.js?v=8.1"></script>
-<script defer src="viewer/space.js?v=studio10"></script>
+<script defer src="viewer/space.js?v=sdvig-c4e4b05e3f84"></script>
 
 </body></html>
